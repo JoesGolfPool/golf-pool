@@ -62,19 +62,27 @@ export const friendlyError = error =>
 /* ---- Score feed (ESPN scoreboard, one event) ---- */
 const toPar = score => score === 'E' ? 0 : Number(score);
 
-// A golfer who missed the cut shows a third or later round of exactly 0; an unplayed round is empty.
-const missedCut = competitor => (competitor.linescores ?? []).some(l => l.period >= 3 && l.value === 0);
+const playedRounds = competitor => (competitor.linescores ?? []).filter(l => l.period <= 4 && l.value > 0).length;
+
+// ESPN shows a missed cut as a third round of exactly 0, or leaves that round out altogether.
+// Leaving it out only means something once everyone still in has had a third round.
+const missedCut = (competitor, pastThird) => (competitor.linescores ?? []).some(l => l.period >= 3 && l.value === 0)
+  || (pastThird && playedRounds(competitor) < 3);
 
 // The last round anyone has a score for. Playoff holes don't count as a round.
 export const roundsPlayed = event => event.status?.type?.state === 'pre' ? 0
   : Math.min(4, Math.max(0, ...event.competitions[0].competitors
     .flatMap(c => (c.linescores ?? []).filter(l => l.value > 0).map(l => l.period))));
 
+const pastThirdRound = event => roundsPlayed(event) >= 4
+  || (roundsPlayed(event) === 3 && event.status?.type?.state === 'post');
+
 // Where everyone stood when an earlier round finished, from the round scores added up.
 function standingAfter(event, through) {
   const competitors = event.competitions[0].competitors;
   // The cut falls after round 2.
-  const cut = c => through >= 2 && missedCut(c);
+  const pastThird = pastThirdRound(event);
+  const cut = c => through >= 2 && missedCut(c, pastThird);
   const total = c => {
     const played = (c.linescores ?? []).filter(l => l.period <= through && l.value > 0);
     return played.length === through ? played.reduce((sum, l) => sum + toPar(l.displayValue), 0) : null;
@@ -100,7 +108,8 @@ export function readFeed(event, through) {
   const players = new Map();
   if (state === 'pre') return { players, fieldSize: competitors.length, missedCutCount: 0 };
 
-  const playing = competitors.filter(c => !missedCut(c)).sort((a, b) => a.order - b.order);
+  const pastThird = pastThirdRound(event);
+  const playing = competitors.filter(c => !missedCut(c, pastThird)).sort((a, b) => a.order - b.order);
   // A finished event with level scores at the top was decided by a playoff: order says who won.
   const playoffWinner = state === 'post' && playing[1] && toPar(playing[0].score) === toPar(playing[1].score)
     ? playing[0] : null;
@@ -109,7 +118,7 @@ export function readFeed(event, through) {
 
   for (const c of competitors) {
     let result;
-    if (missedCut(c)) result = { cut: true };
+    if (missedCut(c, pastThird)) result = { cut: true };
     else if (c === playoffWinner) result = { cut: false, place: 1, tied: 1 };
     else {
       const mine = toPar(c.score);
@@ -140,7 +149,7 @@ export function buildBoard(pool, feed) {
   const sum = lines => Math.round(lines.reduce((a, l) => a + l.pts, 0) * 100) / 100;
 
   const entrants = pool.entrants
-    .map(e => { const lines = e.picks.map(line); return { name: e.name, lines, total: sum(lines) }; })
+    .map(e => { const lines = e.picks.map(line); return { name: e.name, lines, total: sum(lines), ...(e.saved_at ? { saved: e.saved_at } : {}) }; })
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   const rows = entrants.map(r => ({ ...r, pos: entrants.findIndex(x => x.total === r.total) + 1 }));
   // Money means nothing until someone has a score, and earlier rounds pay nothing.
@@ -208,18 +217,6 @@ export function previewMessage(body) {
 export const lockProblem = (firstTee, now = new Date()) => lockTime(firstTee) > now ? ''
   : 'That first tee is too soon: picks would already be locked. Choose a later date or time.';
 
-// What the first-tee box starts with: 7:00 AM on the tournament's date, in the admin's own time.
-// A date already past (a replay) becomes ten days from now, so it can still take picks.
-export function defaultTee(startDate, now = new Date()) {
-  let tee = new Date(`${startDate.slice(0, 10)}T07:00`);
-  if (lockProblem(tee, now)) {
-    tee = new Date(now);
-    tee.setDate(tee.getDate() + 10);
-  }
-  const two = n => String(n).padStart(2, '0');
-  return `${tee.getFullYear()}-${two(tee.getMonth() + 1)}-${two(tee.getDate())}T07:00`;
-}
-
 /* ---- Members ---- */
 // Erased when they have no pool history; hidden when they do (the database refuses: 23503, or 23001 from Postgres 18).
 export async function removeMember({ erase, hide }) {
@@ -252,8 +249,34 @@ export async function findEvent(pool, get) {
   return find(current) ?? find(await get(`?dates=${eventDay(current, pool.feed_event_id, pool.first_tee)}`));
 }
 
-// Standings and payouts to email, or null until ESPN says the tournament is over.
-export function finalResults(pool, event) {
+// The finished leaderboard: the saved one if there is one, or null until ESPN says it is over.
+export function finalBoard(pool, event) {
+  if (pool.final) return pool.final;
   if (event?.status?.type?.state !== 'post' || !pool.entrants.length) return null;
-  return buildBoard(pool, readFeed(event)).rows.map(({ name, total, pos, pay }) => ({ name, total, pos, pay }));
+  return buildBoard(pool, readFeed(event));
 }
+
+// Standings and payouts to email.
+export const finalResults = (pool, event) =>
+  finalBoard(pool, event)?.rows.map(({ name, total, pos, pay }) => ({ name, total, pos, pay })) ?? null;
+
+// Picks that may be scored wrongly, for the admin to check before money goes out.
+export function resultWarnings(pool, event) {
+  if (event?.status?.type?.state !== 'post') return [];
+  const scored = new Map(event.competitions[0].competitors.map(c => [normalizeName(c.athlete.displayName), c]));
+  const names = new Map(pool.golfers.map(g => [g.id, g.name]));
+  const total = roundsPlayed(event);
+  return [...new Set(pool.entrants.flatMap(e => e.picks))].flatMap(id => {
+    const name = names.get(id);
+    const competitor = scored.get(normalizeName(name));
+    if (!competitor) return [`${name} is not in ESPN's scores, scored as 0.`];
+    const played = playedRounds(competitor);
+    if (played < Math.min(2, total)) return [`${name} did not finish two rounds (possible withdrawal), scored as a missed cut.`];
+    // Out after two full rounds is an ordinary missed cut.
+    if (played > 2 && played < total) return [`${name} stopped after round ${played} (possible withdrawal).`];
+    return [];
+  });
+}
+
+// Preview emails link to a pool called "sample", which the database has no id for.
+export const isPoolId = id => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id ?? '');

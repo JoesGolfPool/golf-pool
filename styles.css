@@ -285,3 +285,9 @@ input[readonly]#nm,input[readonly]#em{color:var(--mute)}
 .board tr.best td{background:rgba(246,201,14,0.10);font-weight:700;border-bottom:2px solid var(--gold)}
 .board tr.best td.ent{background:#3D3920;color:var(--ink)}
 .board td.neg,.board td.mc{color:var(--flag)}
+
+.when{display:block;font-size:12px;font-weight:400;color:var(--mute)}
+.lb .picks li.when{display:block}
+.teebox{margin:0 0 14px}
+.teebox summary{cursor:pointer;color:var(--mute);font-size:13px}
+.teebox form{margin-top:10px}

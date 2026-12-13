@@ -1,6 +1,6 @@
 import { $, $$, show, publicClient, ask } from './dom.js';
 import { FEED } from './config.js';
-import { readFeed, buildBoard, findEvent, boardView, roundsPlayed, onReturn } from './logic.js';
+import { readFeed, buildBoard, findEvent, boardView, roundsPlayed, onReturn, isPoolId } from './logic.js';
 import { money, pickIdFrom, boardFor } from './views.js';
 
 const db = publicClient();
@@ -30,7 +30,9 @@ function draw() {
     button.disabled = Number(button.dataset.day) > played;
   });
   $('#liveLine').textContent = day < played ? `Standings after round ${day}.` : line;
-  board = pool.entrants.length ? buildBoard(pool, lastEvent ? readFeed(lastEvent, day) : NO_SCORES) : null;
+  // Saved final standings win; an earlier round is still worked out from the scores.
+  board = !pool.entrants.length ? null : pool.final && day === played ? pool.final
+    : buildBoard(pool, lastEvent ? readFeed(lastEvent, day) : NO_SCORES);
   if (!board) return;
   // The table needs the full page width; the list reads better narrow.
   $('.frame').classList.toggle('wide', view !== 'desktop');
@@ -53,7 +55,8 @@ function filter() {
 }
 
 async function load() {
-  if (!id) return message('No pool chosen', 'Open the leaderboard link you were sent.');
+  if (id === 'sample') return message('This is a preview link', 'The links in preview emails go nowhere. Real emails open the leaderboard.');
+  if (!isPoolId(id)) return message('No pool chosen', 'Open the leaderboard link you were sent.');
   let found;
   try { found = await ask(db.rpc('leaderboard', { p_tournament: id })); }
   catch (error) { console.error(error); return message('Could not load', 'Check your connection and reload.'); }
@@ -69,6 +72,7 @@ async function load() {
       line = { pre: 'Play has not started.', post: 'Final.' }[event.status.type.state] ?? `Live, updated ${at}.`;
     }
   } catch (error) { console.error(error); }
+  if (pool.final) line = 'Final.';
 
   show($('#message'), false);
   show($('#app'), true);

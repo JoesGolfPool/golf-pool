@@ -1,6 +1,6 @@
 import { $, $$, show, publicClient, ask, toast } from './dom.js';
 import { friendlyError } from './logic.js';
-import { money, pickRows, pickIdFrom, pickNotes } from './views.js';
+import { money, pickRows, pickIdFrom, pickNotes, savedLine } from './views.js';
 
 const db = publicClient();
 // After the #, so the link code is never sent to the web server.
@@ -22,6 +22,7 @@ function count() {
 
 async function load() {
   if (!token) return message('Use your invitation link', 'Open the link in your invitation. It fills in your name and email.');
+  if (token === 'sample') return message('This is a preview link', 'The links in preview emails go nowhere. A real invitation opens your own pick form.');
   let page;
   try { page = await ask(db.rpc('pick_page', { p_token: token })); }
   catch (error) { console.error(error); return message('Could not load', 'Check your connection and reload.'); }
@@ -43,7 +44,7 @@ async function load() {
   $('#nm').value = page.name;
   $('#em').value = page.email;
   $('#rows').innerHTML = pickRows(page.golfers, page.picks);
-  $('#saved').textContent = page.picks.length ? pickNotes.back : '';
+  $('#saved').textContent = page.picks.length ? [pickNotes.back, savedLine(page.saved_at)].filter(Boolean).join(' ') : '';
   count();
 }
 

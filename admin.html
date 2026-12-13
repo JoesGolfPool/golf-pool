@@ -48,12 +48,22 @@
         <div><label for="evPick">Tournament (DP World Tour)</label><select id="evPick" required><option value="">Loading from ESPN…</option></select></div>
         <div><label for="firstTee">First tee time (your time)</label><input id="firstTee" type="datetime-local" required></div>
       </div>
-      <p class="note">Starts at 7:00 AM; change it to the real first tee.</p>
+      <p class="note" id="startNote">Enter the first tee in your own time.</p>
+      <p class="note" id="lockNote" role="status"></p>
       <p class="note">Picks lock Wednesday 11:59 PM Eastern, or an hour before the first tee if that is earlier.</p>
       <button class="btn mt" id="createBtn">Create tournament</button>
     </form>
 
     <div id="pool" class="hidden">
+      <details class="teebox hidden" id="teeBox">
+        <summary>Change the first tee</summary>
+        <form id="teeForm">
+          <label for="teeNew">First tee time (your time)</label>
+          <input id="teeNew" type="datetime-local" required>
+          <p class="note" id="teeNote" role="status"></p>
+          <button class="btn mini" id="teeBtn">Save first tee</button>
+        </form>
+      </details>
       <div class="tabs" role="tablist">
         <button role="tab" data-tab="setup" aria-selected="true">Steps</button>
         <button role="tab" data-tab="entries" aria-selected="false">Entries</button>

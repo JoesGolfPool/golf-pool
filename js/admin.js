@@ -1,14 +1,14 @@
 import { $, $$, show, client, ask, toast } from './dom.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
-import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, defaultTee, removeMember, newMembers, findEvent, finalResults } from './logic.js';
-import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList } from './views.js';
+import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings } from './logic.js';
+import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote } from './views.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
 // Read before Supabase touches the address bar.
 let arrivedProblem = signInProblem(location.href);
 const db = client({ flowType: 'pkce', detectSessionInUrl: true, persistSession: true });
-const state = { tournament: null, members: [], invitations: [], entries: [], golfers: [], results: null };
+const state = { tournament: null, members: [], invitations: [], entries: [], golfers: [], results: null, board: null, warnings: [] };
 const stage = () => stageOf(state.tournament);
 const when = t => new Date(t).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -30,7 +30,7 @@ async function load() {
       id ? ask(db.rpc('entry_status', { p_tournament: id })) : [],
       id ? ask(db.from('golfers').select('id, name, group_no, rank').eq('tournament_id', id).order('rank').order('name')) : [],
     ]);
-    Object.assign(state, { tournament, members, invitations, entries, golfers, results: null });
+    Object.assign(state, { tournament, members, invitations, entries, golfers, results: null, board: null, warnings: [] });
     render();
     if (stage() === 'locked') await loadResults(id);
   } catch (error) {
@@ -44,15 +44,33 @@ async function loadResults(id) {
   let help = 'Sends every entrant the final standings and payouts.';
   try {
     const pool = await ask(db.rpc('leaderboard', { p_tournament: id }));
-    const event = await findEvent(pool, async query => (await fetch(FEED + query)).json());
+    let event;
+    try { event = await findEvent(pool, async query => (await fetch(FEED + query)).json()); }
+    // Saved standings can be sent without ESPN.
+    catch (error) { if (!pool.final) throw error; }
+    state.board = finalBoard(pool, event);
     state.results = finalResults(pool, event);
+    state.warnings = resultWarnings(pool, event);
     if (!state.results) help = 'ESPN has not marked the tournament final yet. Reload this page after it finishes.';
+    else if (state.warnings.length) help = `Check before sending: ${state.warnings.join(' ')}`;
   } catch (error) {
     console.error(error);
     help = 'Scores are not available right now. Reload this page to try again.';
   }
   $('#resultsHelp').textContent = help;
   drawEmailButtons();
+}
+
+// Keeps the final standings, so they no longer depend on ESPN.
+async function saveFinal() {
+  if (!state.board || state.tournament.final_results) return;
+  try {
+    await ask(db.from('tournaments').update({ final_results: state.board }).eq('id', state.tournament.id));
+    state.tournament.final_results = state.board;
+  } catch (error) {
+    console.error(error);
+    toast('The final standings were not saved. Run the newest database script.');
+  }
 }
 
 /* ---- Checklist ---- */
@@ -136,7 +154,38 @@ function render() {
   show($('#oddsCard'), !locked);
   drawEmailButtons();
   checkEmails();
+  drawTee(t, now === 'open' || (now === 'setup' && !pastLock));
 }
+
+/* ---- First tee ---- */
+// A date as the datetime-local box wants it, in the admin's own time.
+const boxTime = date => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const lockPreview = value => {
+  const tee = new Date(value);
+  return Number.isNaN(tee.getTime()) ? '' : lockNote(lockTime(tee));
+};
+
+function drawTee(t, movable) {
+  show($('#teeBox'), movable);
+  if (!movable || $('#teeBox').open) return;
+  $('#teeNew').value = boxTime(new Date(t.first_tee));
+  $('#teeNote').textContent = lockPreview($('#teeNew').value);
+}
+$('#firstTee').addEventListener('input', () => { $('#lockNote').textContent = lockPreview($('#firstTee').value); });
+$('#teeNew').addEventListener('input', () => { $('#teeNote').textContent = lockPreview($('#teeNew').value); });
+
+$('#teeForm').addEventListener('submit', event => {
+  event.preventDefault();
+  const tee = new Date($('#teeNew').value);
+  if (Number.isNaN(tee.getTime())) return;
+  const tooSoon = lockProblem(tee);
+  if (tooSoon) return toast(tooSoon);
+  const { id } = state.tournament;
+  if (!confirm(`${lockNote(lockTime(tee))} Save this first tee? Invitations already sent still show the old lock time.`)) return;
+  $('#teeBox').open = false;
+  run(() => ask(db.from('tournaments')
+    .update({ first_tee: tee.toISOString(), locks_at: lockTime(tee).toISOString() }).eq('id', id)));
+});
 
 /* ---- Tournament ---- */
 async function loadCalendar() {
@@ -158,8 +207,7 @@ async function loadCalendar() {
 }
 
 $('#evPick').addEventListener('change', () => {
-  const start = $('#evPick').selectedOptions[0]?.dataset.start;
-  if (start) $('#firstTee').value = defaultTee(start);
+  $('#startNote').textContent = startNote($('#evPick').selectedOptions[0]?.dataset.start);
 });
 
 $('#newEvent').addEventListener('submit', event => {
@@ -177,9 +225,10 @@ $('#newEvent').addEventListener('submit', event => {
   })));
 });
 
-function closePool() {
+async function closePool() {
   const { id, name } = state.tournament;
   if (confirm(closingQuestion({ name, stage: stage(), invitations: state.invitations, entries: state.entries }))) {
+    if (stage() === 'locked') await saveFinal();
     run(() => ask(db.from('tournaments').update({ status: 'closed' }).eq('id', id)));
   }
 }
@@ -346,10 +395,13 @@ $('#invitesBtn').addEventListener('click', async () => {
 $('#picksBtn').addEventListener('click', () => {
   if (confirm("Email everyone's picks to the entrants from your Gmail?")) email('picks');
 });
-$('#resultsBtn').addEventListener('click', () => {
+$('#resultsBtn').addEventListener('click', async () => {
   const entered = new Set(state.entries.map(e => e.invitation_id));
   const count = state.invitations.filter(i => entered.has(i.id) && !i.results_sent_at).length;
-  if (state.results && confirm(resultsQuestion(count))) email('results', { results: state.results });
+  if (!state.results || !confirm(resultsQuestion(count, state.warnings))) return;
+  const { results } = state;
+  await saveFinal();
+  await email('results', { results });
 });
 $('#previewBtn').addEventListener('click', () => email('preview'));
 $$('[data-preview]').forEach(button => button.addEventListener('click', () => {

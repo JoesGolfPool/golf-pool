@@ -114,7 +114,10 @@ export const pickRows = (golfers, picks) => GROUPS.map(g => `<div class="pick">
   }</select></div></div>`).join('');
 
 /* ---- Leaderboard ---- */
-function boardRow(key, cls, pos, who, total, lines, open, pay) {
+export const savedLine = at => at
+  ? `Picks saved ${new Date(at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : '';
+
+function boardRow(key, cls, pos, who, total, lines, open, pay, saved) {
   // data-who: rows move when scores change, so open rows are remembered by name.
   return `<div class="lb ${cls}" data-name="${esc(who.toLowerCase())}">
     <button class="lbhead" data-key="${key}" data-who="${esc(key === 'best' ? key : who)}" aria-expanded="${open}" aria-controls="lb-${key}">
@@ -123,14 +126,15 @@ function boardRow(key, cls, pos, who, total, lines, open, pay) {
     <ul class="picks${open ? '' : ' hidden'}" id="lb-${key}">${lines.map((l, g) =>
       `<li><span class="gl">Group ${g + 1}</span><span>${esc(l.name)}${
         l.mc ? ` <em>missed cut, place ${l.place}</em>` : ''}${l.missing ? ' <em>not in the scores</em>' : ''
-      }</span><span class="pt${l.pts < 0 ? ' neg' : ''}">${signed(l.pts)}</span></li>`).join('')}
+      }</span><span class="pt${l.pts < 0 ? ' neg' : ''}">${signed(l.pts)}</span></li>`).join('')}${
+      saved ? `<li class="when">${savedLine(saved)}</li>` : ''}
     </ul></div>`;
 }
 
 export function boardList({ rows, best }, isOpen = () => false) {
   const top = best ? boardRow('best', 'best', '', 'Best picks', best.total, best.lines, isOpen('best')) : '';
   return top + rows.map((r, i) =>
-    boardRow(String(i), r.pos === 1 ? 'lead' : '', r.pos, r.name, r.total, r.lines, isOpen(r.name), r.pay)).join('');
+    boardRow(String(i), r.pos === 1 ? 'lead' : '', r.pos, r.name, r.total, r.lines, isOpen(r.name), r.pay, r.saved)).join('');
 }
 
 /* ---- Email buttons ---- */
@@ -192,15 +196,25 @@ export function boardTable({ rows, best }) {
     const mc = l.mc ? ' mc' : '';
     return `<td class="grp${mc}">${esc(l.name)}</td><td class="num pts${l.pts < 0 ? ' neg' : ''}${mc}">${signed(l.pts)}</td>`;
   }).join('');
-  const row = (cls, name, lines, total, pay) =>
-    `<tr class="${cls}" data-name="${esc(name.toLowerCase())}"><td class="ent">${esc(name)}</td><td class="num tot">${total}</td><td class="num">${pay ? money(pay) : ''}</td>${cells(lines)}</tr>`;
+  const row = (cls, name, lines, total, pay, saved) =>
+    `<tr class="${cls}" data-name="${esc(name.toLowerCase())}"><td class="ent">${esc(name)}${saved ? `<span class="when">${savedLine(saved)}</span>` : ''}</td><td class="num tot">${total}</td><td class="num">${pay ? money(pay) : ''}</td>${cells(lines)}</tr>`;
   return `<div class="tablewrap"><table class="board"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
     best ? row('best', 'Best picks', best.lines, best.total) : ''}${
-    rows.map(r => row(r.pos === 1 ? 'lead' : '', r.name, r.lines, r.total, r.pay)).join('')}</tbody></table></div>`;
+    rows.map(r => row(r.pos === 1 ? 'lead' : '', r.name, r.lines, r.total, r.pay, r.saved)).join('')}</tbody></table></div>`;
 }
 
 // The Phone tab is the tap-to-open list; the Desktop tab is the wide table.
 export const boardFor = (view, board, isOpen) => view === 'phone' ? boardList(board, isOpen) : boardTable(board);
 
-export const resultsQuestion = count =>
-  `Email the final results and payouts to ${count} ${count === 1 ? 'entrant' : 'entrants'} from your Gmail?`;
+export const resultsQuestion = (count, warnings = []) =>
+  `Email the final results and payouts to ${count} ${count === 1 ? 'entrant' : 'entrants'} from your Gmail?`
+  + (warnings.length ? `\n\nCheck these first:\n- ${warnings.join('\n- ')}` : '');
+
+/* ---- First tee ---- */
+export const lockNote = lock => Number.isNaN(lock?.getTime() ?? NaN) ? ''
+  : `Picks would lock ${lock.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} your time.`;
+
+// The day only: ESPN's time of day is not the first tee.
+export const startNote = start => start
+  ? `The tournament starts ${new Date(start).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}. Enter that day's first tee in your time.`
+  : '';
