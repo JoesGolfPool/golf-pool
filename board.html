@@ -21,10 +21,14 @@
       <p id="evName"></p>
       <div class="meta"><span>Pot <b id="pot"></b></span><span>Entrants <b id="count"></b></span><span>Paid <b>top 7 and last</b></span></div>
     </div>
+    <div class="tabs" role="tablist" aria-label="Leaderboard layout">
+      <button type="button" role="tab" data-view="phone" aria-selected="false">Phone</button>
+      <button type="button" role="tab" data-view="desktop" aria-selected="false">Desktop</button>
+    </div>
     <div class="boardbar"><input id="findName" type="search" placeholder="Find my name" aria-label="Find my name"></div>
     <div id="boardList" class="lbs"></div>
     <p class="empty hidden" id="noMatch">No entrant by that name.</p>
-    <p class="sticky-note">Points are rank minus finish place, plus finish points. Payouts follow the current order and are final only when play ends. Scores come from ESPN and are unofficial.</p>
+    <p class="sticky-note">Points are rank minus finish place, plus finish points. Payouts follow the current order and are final only when play ends. Red marks a missed cut. Scores come from ESPN and are unofficial.</p>
   </main>
 </div>
 <script src="vendor/supabase.js"></script>

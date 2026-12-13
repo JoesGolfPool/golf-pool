@@ -209,3 +209,6 @@ export function newMembers(found, members) {
     restore: found.filter(p => known.get(p.email)?.removed_at).map(p => known.get(p.email).id),
   };
 }
+
+/* ---- Leaderboard tabs ---- */
+export const boardView = (saved, narrow) => ['phone', 'desktop'].includes(saved) ? saved : narrow ? 'phone' : 'desktop';
