@@ -297,6 +297,7 @@ function drawEmailButtons() {
   Object.assign($('#picksBtn'), { textContent: picks.label, disabled: sending || picks.disabled });
   Object.assign($('#resultsBtn'), { textContent: results.label, disabled: sending || results.disabled });
   $('#previewBtn').disabled = sending;
+  $$('[data-preview]').forEach(button => { button.disabled = sending; });
   const wanted = [3, 5, 6].includes(steps && openStep()) || $('#sendNote').textContent || $('#previewNote').textContent;
   show($('#googleAgain'), !liveToken(kept()) && !!wanted);
 }
@@ -351,6 +352,10 @@ $('#resultsBtn').addEventListener('click', () => {
   if (state.results && confirm(resultsQuestion(count))) email('results', { results: state.results });
 });
 $('#previewBtn').addEventListener('click', () => email('preview'));
+$$('[data-preview]').forEach(button => button.addEventListener('click', () => {
+  $('#sendNote').textContent = '';
+  email('preview', { which: button.dataset.preview });
+}));
 
 /* ---- Sign-in ---- */
 async function signInWithGoogle(note) {

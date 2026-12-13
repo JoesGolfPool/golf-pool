@@ -99,6 +99,7 @@
           <div class="stepbody">
             <p id="openHelp"></p>
             <button type="button" class="btn gold go" id="invitesBtn" disabled>Send Email Invites</button>
+            <button type="button" class="btn ghost mini" data-preview="invites">Preview this email</button>
           </div>
         </section>
         <section class="step" data-step="4">
@@ -119,6 +120,7 @@
           <div class="stepbody">
             <p>Sends every entrant the full list of picks. Do this before ending the pool.</p>
             <button type="button" class="btn gold go" id="picksBtn" disabled>Email picks</button>
+            <button type="button" class="btn ghost mini" data-preview="picks">Preview this email</button>
           </div>
         </section>
         <section class="step" data-step="6">
@@ -128,6 +130,7 @@
           <div class="stepbody">
             <p id="resultsHelp">Sends every entrant the final standings and payouts.</p>
             <button type="button" class="btn gold go" id="resultsBtn" disabled>Email results</button>
+            <button type="button" class="btn ghost mini" data-preview="results">Preview this email</button>
           </div>
         </section>
         <section class="step" data-step="7">
@@ -142,12 +145,12 @@
         <div id="mailbar">
           <div class="row hidden" id="googleAgain"><button type="button" class="btn" id="googleAgainBtn">Sign in with Google to send</button></div>
           <p class="emailnote" id="sendNote" role="status"></p>
+          <p class="emailnote" id="previewNote" role="status"></p>
         </div>
         <div class="foot">
-          <button type="button" class="linkbtn" id="previewBtn">Email me a preview</button>
+          <button type="button" class="linkbtn" id="previewBtn">Preview all three emails</button>
           <button type="button" class="linkbtn" id="cancelBtn">Cancel this pool</button>
         </div>
-        <p class="emailnote" id="previewNote" role="status"></p>
       </div>
 
       <div class="panel" data-panel="entries">
