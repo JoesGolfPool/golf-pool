@@ -241,3 +241,6 @@ export function newMembers(found, members) {
 
 /* ---- Leaderboard tabs ---- */
 export const boardView = (saved, narrow) => ['phone', 'desktop'].includes(saved) ? saved : narrow ? 'phone' : 'desktop';
+
+// A tab left in the background can be minutes stale, so fetch again as soon as it is looked at.
+export const onReturn = (doc, refresh) => doc.addEventListener('visibilitychange', () => { if (!doc.hidden) refresh(); });

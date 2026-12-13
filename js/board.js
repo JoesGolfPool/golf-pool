@@ -1,6 +1,6 @@
 import { $, $$, show, publicClient, ask } from './dom.js';
 import { FEED } from './config.js';
-import { readFeed, buildBoard, eventDay, boardView, roundsPlayed } from './logic.js';
+import { readFeed, buildBoard, eventDay, boardView, roundsPlayed, onReturn } from './logic.js';
 import { money, boardList, boardTable, pickIdFrom } from './views.js';
 
 const db = publicClient();
@@ -108,3 +108,4 @@ addEventListener('hashchange', () => location.reload());
 
 load();
 setInterval(() => { if (!document.hidden) load(); }, REFRESH);
+onReturn(document, load);
