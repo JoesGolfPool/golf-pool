@@ -11,6 +11,7 @@ function message(title, text) {
   show($('#message'), true);
   $('#messageTitle').textContent = title;
   $('#messageText').textContent = text;
+  show($('#messageBoard'), false);
 }
 
 function count() {
@@ -26,9 +27,14 @@ async function load() {
   catch (error) { console.error(error); return message('Could not load', 'Check your connection and reload.'); }
   if (!page) return message('That link isn’t valid', 'Use the link in your invitation.');
   if (!page.open) {
-    return new Date(page.locks_at) <= new Date()
-      ? message('Picks are locked', 'No more entries for this tournament.')
-      : message('Picks are not open yet', 'The pool admin has not opened this one.');
+    if (new Date(page.locks_at) > new Date()) return message('Picks are not open yet', 'The pool admin has not opened this one.');
+    message('Picks are locked', 'No more entries for this tournament.');
+    // Missing until the database sends the tournament's id.
+    if (page.tournament_id) {
+      $('#messageBoard').href = `board.html#t=${encodeURIComponent(page.tournament_id)}`;
+      show($('#messageBoard'), true);
+    }
+    return;
   }
   show($('#app'), true);
   $('#evName').textContent = `${page.tournament}. One golfer from each group.`;
