@@ -65,11 +65,11 @@ function drawSteps() {
   for (const s of steps.steps) {
     const el = $(`[data-step="${s.n}"]`);
     const isOpen = s.n === open;
-    el.className = `step${isOpen ? ' open' : ''}${s.done ? ' done' : ''}${s.available ? '' : ' wait'}`;
+    el.className = `step${isOpen ? ' open' : ''}${s.mark ? ` ${s.mark}` : ''}${s.available ? '' : ' wait'}`;
     const head = el.querySelector('.stephead');
     head.setAttribute('aria-expanded', isOpen);
     head.disabled = !s.available;
-    el.querySelector('.num').textContent = s.done && !isOpen ? '\u2713' : s.n;
+    el.querySelector('.num').textContent = s.mark === 'done' ? '\u2713' : s.mark === 'missed' ? '!' : s.n;
     el.querySelector('.sum').textContent = s.summary;
     el.querySelector('.act').textContent = s.n === steps.current ? (isOpen ? 'You are here' : 'Next')
       : isOpen || !s.available ? '' : s.done ? 'Change' : 'Open';

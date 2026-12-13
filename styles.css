@@ -256,6 +256,7 @@ input[readonly]#nm,input[readonly]#em{color:var(--mute)}
 .stephead .act{font-size:13px;font-weight:600;color:var(--green);white-space:nowrap}
 .step.done .num{background:var(--green);border-color:var(--green);color:var(--on-primary)}
 .step.open .num{background:var(--gold);border-color:var(--gold);color:var(--on-primary)}
+.step.missed .num{background:var(--flag);border-color:var(--flag);color:var(--on-primary)}
 .step.open .act{color:var(--gold)}
 .step.wait .stephead{color:var(--mute);cursor:default}
 .stepbody{display:none;padding:0 16px 16px}

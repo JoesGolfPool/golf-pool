@@ -49,6 +49,9 @@ export function stepList({ stage, golfers, invitations, entries, pastLock = fals
     : !invited ? 'Invite at least one player under step 2.'
     : 'Opens picks, then emails each player their own pick link from your Gmail.';
 
+  // Finished gets a check; moved past without finishing gets flagged.
+  for (const s of steps) s.mark = s.done ? 'done' : s.n < current ? 'missed' : '';
+
   return { steps, current, canOpen: setup && grouped && invited && !pastLock, openHelp };
 }
 
