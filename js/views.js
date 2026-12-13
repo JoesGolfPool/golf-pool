@@ -179,13 +179,13 @@ export const pickNotes = { sent: `Picks sent. ${UNTIL}`, back: `Your picks are i
 
 // The same board as a grid: one row per entrant, golfer and points for every group.
 export function boardTable({ rows, best }) {
-  const head = ['Entrant', ...GROUPS.flatMap(g => [`Group ${g}`, 'Pts']), 'Total', 'Pay'];
+  const head = ['Entrant', 'Total', 'Pay', ...GROUPS.flatMap(g => [`Group ${g}`, 'Pts'])];
   const cells = lines => lines.map(l => {
     const mc = l.mc ? ' mc' : '';
     return `<td class="grp${mc}">${esc(l.name)}</td><td class="num pts${l.pts < 0 ? ' neg' : ''}${mc}">${signed(l.pts)}</td>`;
   }).join('');
   const row = (cls, name, lines, total, pay) =>
-    `<tr class="${cls}" data-name="${esc(name.toLowerCase())}"><td class="ent">${esc(name)}</td>${cells(lines)}<td class="num tot">${total}</td><td class="num">${pay ? money(pay) : ''}</td></tr>`;
+    `<tr class="${cls}" data-name="${esc(name.toLowerCase())}"><td class="ent">${esc(name)}</td><td class="num tot">${total}</td><td class="num">${pay ? money(pay) : ''}</td>${cells(lines)}</tr>`;
   return `<div class="tablewrap"><table class="board"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
     best ? row('best', 'Best picks', best.lines, best.total) : ''}${
     rows.map(r => row(r.pos === 1 ? 'lead' : '', r.name, r.lines, r.total, r.pay)).join('')}</tbody></table></div>`;
