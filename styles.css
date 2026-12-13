@@ -47,6 +47,8 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--gold);outl
 .btn{background:var(--green);color:var(--on-primary);border:0;border-radius:8px;padding:11px 18px;font-weight:600}
 .btn:hover{background:var(--green-dk)}
 .btn:active{transform:translateY(1px)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+#lastHref{margin-top:8px}
 .btn.ghost{background:none;color:var(--green);border:1px solid var(--green)}
 .btn.ghost:hover{background:var(--ok-soft)}
 .btn.gold{background:var(--gold);color:var(--on-primary)}
