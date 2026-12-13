@@ -65,7 +65,36 @@ const toPar = score => score === 'E' ? 0 : Number(score);
 // A golfer who missed the cut shows a third or later round of exactly 0; an unplayed round is empty.
 const missedCut = competitor => (competitor.linescores ?? []).some(l => l.period >= 3 && l.value === 0);
 
-export function readFeed(event) {
+// The last round anyone has a score for. Playoff holes don't count as a round.
+export const roundsPlayed = event => event.status?.type?.state === 'pre' ? 0
+  : Math.min(4, Math.max(0, ...event.competitions[0].competitors
+    .flatMap(c => (c.linescores ?? []).filter(l => l.value > 0).map(l => l.period))));
+
+// Where everyone stood when an earlier round finished, from the round scores added up.
+function standingAfter(event, through) {
+  const competitors = event.competitions[0].competitors;
+  // The cut falls after round 2.
+  const cut = c => through >= 2 && missedCut(c);
+  const total = c => {
+    const played = (c.linescores ?? []).filter(l => l.period <= through && l.value > 0);
+    return played.length === through ? played.reduce((sum, l) => sum + toPar(l.displayValue), 0) : null;
+  };
+  const playing = competitors.filter(c => !cut(c));
+  const complete = playing.map(total).filter(score => score !== null);
+  const players = new Map(competitors.map(c => {
+    const mine = total(c);
+    const result = cut(c) ? { cut: true }
+      // Stopped early: behind everyone who finished the round.
+      : mine === null ? { cut: false, place: complete.length + 1, tied: playing.length - complete.length }
+      : { cut: false, place: 1 + complete.filter(s => s < mine).length, tied: complete.filter(s => s === mine).length };
+    return [normalizeName(c.athlete.displayName), result];
+  }));
+  return { players, fieldSize: competitors.length, missedCutCount: competitors.length - playing.length, earlier: true };
+}
+
+// through: a round number for an earlier standing; leave it out for the current one.
+export function readFeed(event, through) {
+  if (through && through < roundsPlayed(event)) return standingAfter(event, through);
   const state = event.status?.type?.state;
   const competitors = event.competitions[0].competitors;
   const players = new Map();
@@ -114,8 +143,8 @@ export function buildBoard(pool, feed) {
     .map(e => { const lines = e.picks.map(line); return { name: e.name, lines, total: sum(lines) }; })
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   const rows = entrants.map(r => ({ ...r, pos: entrants.findIndex(x => x.total === r.total) + 1 }));
-  // Money means nothing until someone has a score.
-  if (feed.players.size) {
+  // Money means nothing until someone has a score, and earlier rounds pay nothing.
+  if (feed.players.size && !feed.earlier) {
     const fee = pool.entry_fee_cents;
     payouts(rows.map(r => r.total), rows.length * fee, fee).forEach((cents, i) => { rows[i].pay = cents; });
   }

@@ -25,7 +25,13 @@
       <button type="button" role="tab" data-view="phone" aria-selected="false">Phone</button>
       <button type="button" role="tab" data-view="desktop" aria-selected="false">Desktop</button>
     </div>
-    <div class="boardbar"><input id="findName" type="search" placeholder="Find my name" aria-label="Find my name"></div>
+    <div class="boardbar">
+      <div class="days hidden" id="days" role="group" aria-label="Standing after round">
+        <button type="button" data-day="1" aria-pressed="false">R1</button>
+        <button type="button" data-day="2" aria-pressed="false">R2</button>
+        <button type="button" data-day="3" aria-pressed="false">R3</button>
+        <button type="button" data-day="4" aria-pressed="false">R4</button>
+      </div><input id="findName" type="search" placeholder="Find my name" aria-label="Find my name"></div>
     <div id="boardList" class="lbs"></div>
     <p class="empty hidden" id="noMatch">No entrant by that name.</p>
     <p class="sticky-note">Points are rank minus finish place, plus finish points. Payouts follow the current order and are final only when play ends. Red marks a missed cut. Scores come from ESPN and are unofficial.</p>

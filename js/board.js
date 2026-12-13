@@ -1,6 +1,6 @@
 import { $, $$, show, publicClient, ask } from './dom.js';
 import { FEED } from './config.js';
-import { readFeed, buildBoard, eventDay, boardView } from './logic.js';
+import { readFeed, buildBoard, eventDay, boardView, roundsPlayed } from './logic.js';
 import { money, boardList, boardTable, pickIdFrom } from './views.js';
 
 const db = publicClient();
@@ -8,8 +8,12 @@ const id = pickIdFrom(location.hash, 't');
 const REFRESH = 5 * 60e3;
 const open = new Set(['best']);
 const NO_SCORES = { fieldSize: 0, missedCutCount: 0, players: new Map() };
-let lastScores = null;
+let pool = null;
+let lastEvent = null;
 let board = null;
+// The round someone chose to look back at; null follows the latest.
+let chosenDay = null;
+let line = '';
 
 // Storage can be blocked; the screen width still decides.
 const saved = () => { try { return localStorage.getItem('boardView'); } catch { return null; } };
@@ -17,6 +21,16 @@ let view = boardView(saved(), matchMedia('(max-width:760px)').matches);
 
 function draw() {
   $$('[data-view]').forEach(tab => tab.setAttribute('aria-selected', tab.dataset.view === view));
+  if (!pool) return;
+  const played = lastEvent ? roundsPlayed(lastEvent) : 0;
+  const day = chosenDay && chosenDay < played ? chosenDay : played;
+  show($('#days'), played > 0);
+  $$('[data-day]').forEach(button => {
+    button.setAttribute('aria-pressed', Number(button.dataset.day) === day);
+    button.disabled = Number(button.dataset.day) > played;
+  });
+  $('#liveLine').textContent = day < played ? `Standings after round ${day}.` : line;
+  board = pool.entrants.length ? buildBoard(pool, lastEvent ? readFeed(lastEvent, day) : NO_SCORES) : null;
   if (!board) return;
   $('#boardList').innerHTML = view === 'phone' ? boardTable(board) : boardList(board, key => open.has(key));
   filter();
@@ -46,17 +60,17 @@ function filter() {
 
 async function load() {
   if (!id) return message('No pool chosen', 'Open the leaderboard link you were sent.');
-  let pool;
-  try { pool = await ask(db.rpc('leaderboard', { p_tournament: id })); }
+  let found;
+  try { found = await ask(db.rpc('leaderboard', { p_tournament: id })); }
   catch (error) { console.error(error); return message('Could not load', 'Check your connection and reload.'); }
-  if (!pool) return message('Nothing to show yet', 'The leaderboard appears when picks lock.');
+  if (!found) return message('Nothing to show yet', 'The leaderboard appears when picks lock.');
+  pool = found;
 
-  let line = 'Scores are not available right now.';
-  let scores = lastScores ?? NO_SCORES;
+  line = 'Scores are not available right now.';
   try {
     const event = await fetchEvent(pool);
     if (event) {
-      scores = lastScores = readFeed(event);
+      lastEvent = event;
       const at = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
       line = { pre: 'Play has not started.', post: 'Final.' }[event.status.type.state] ?? `Live, updated ${at}.`;
     }
@@ -64,12 +78,10 @@ async function load() {
 
   show($('#message'), false);
   show($('#app'), true);
-  $('#liveLine').textContent = line;
   $('#evName').textContent = `${pool.tournament}. Sorted by total points.`;
   $('#pot').textContent = money(pool.entrants.length * pool.entry_fee_cents);
   $('#count').textContent = pool.entrants.length;
-  board = pool.entrants.length ? buildBoard(pool, scores) : null;
-  if (!board) $('#boardList').innerHTML = '<p class="empty">Nobody entered this one.</p>';
+  if (!pool.entrants.length) $('#boardList').innerHTML = '<p class="empty">Nobody entered this one.</p>';
   draw();
 }
 
@@ -83,6 +95,10 @@ $('#boardList').addEventListener('click', event => {
   show(document.getElementById(`lb-${button.dataset.key}`), expand);
 });
 $('#findName').addEventListener('input', filter);
+$$('[data-day]').forEach(button => button.addEventListener('click', () => {
+  chosenDay = Number(button.dataset.day);
+  draw();
+}));
 $$('[data-view]').forEach(tab => tab.addEventListener('click', () => {
   view = tab.dataset.view;
   try { localStorage.setItem('boardView', view); } catch { /* the choice lasts until reload */ }
