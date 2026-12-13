@@ -12,7 +12,7 @@ const signed = n => n > 0 ? `+${n}` : String(n);
 export const emptyGroups = golfers => GROUPS.filter(g => !golfers.some(x => x.group_no === g));
 
 /* ---- Admin ---- */
-const TITLES = ['Odds and groups', 'Invite players', 'Open picks and email invitations', 'Waiting for picks', "Email everyone's picks", 'End pool'];
+const TITLES = ['Odds and Player Groupings', 'Invite Friends', 'Send Email Invites', 'Waiting for picks', "Lock - Send Email with Everyone's Picks", 'End pool'];
 
 // The admin page as one checklist. stage is setup, open or locked.
 export function stepList({ stage, golfers, invitations, entries, pastLock = false }) {
@@ -135,7 +135,7 @@ export function emailButtons(stage, invitations, entries, canOpen = false) {
   const waiting = invitations.some(i => entered.has(i.id) && !i.picks_sent_at);
   const locked = stage === 'locked' || stage === 'closed';
   return {
-    invites: stage === 'setup' ? { label: 'Open picks and email invitations', disabled: !canOpen }
+    invites: stage === 'setup' ? { label: 'Send Email Invites', disabled: !canOpen }
       : { label: `Email invitations (${unsent} not sent)`, disabled: stage !== 'open' || !unsent },
     picks: { label: 'Email picks', disabled: !locked || !waiting },
   };
