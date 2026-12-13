@@ -2,7 +2,7 @@ import { $, $$, show, client, ask, toast } from './dom.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
 import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, defaultTee, removeMember, newMembers } from './logic.js';
-import { money, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion } from './views.js';
+import { money, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList } from './views.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
 // Read before Supabase touches the address bar.
@@ -106,6 +106,8 @@ function render() {
   steps = list;
   drawSteps();
   $('#openHelp').textContent = list.openHelp;
+  $('#waiting').innerHTML = waitingList(state.members, state.invitations, state.entries);
+  $('#lockHelp').textContent = `Picks lock by themselves ${when(t.locks_at)}. Reload the page to see new picks.`;
   $('#boardHref').href = `board.html#t=${encodeURIComponent(t.id)}`;
 
   const lists = memberLists(state.members, state.invitations, locked, now === 'open');
@@ -168,11 +170,19 @@ $('#cancelBtn').addEventListener('click', closePool);
 
 $('#lockBtn').addEventListener('click', () => {
   const { id } = state.tournament;
-  if (confirm('Lock picks now? Nobody can change or add picks afterwards. This cannot be undone.')) {
+  if (confirm('Lock picks early? Nobody can change or add picks afterwards. This cannot be undone.')) {
     run(() => ask(db.from('tournaments').update({ status: 'locked', locks_at: new Date().toISOString() }).eq('id', id)));
   }
 });
 $('#endBtn').addEventListener('click', closePool);
+
+$('#addMoreBtn').addEventListener('click', () => { goTo(2); $('#emails').focus(); });
+$('#waiting').addEventListener('click', event => {
+  const id = event.target.closest('button[data-resend]')?.dataset.resend;
+  if (!id) return;
+  chosen.n = 4;
+  email('resend', { invitationId: id });
+});
 
 /* ---- Members and invitations ---- */
 const invite = memberIds => ask(db.from('invitations')

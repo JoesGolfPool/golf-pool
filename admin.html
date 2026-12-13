@@ -97,11 +97,13 @@
         </section>
         <section class="step" data-step="4">
           <button type="button" class="stephead" aria-expanded="false">
-            <span class="num">4</span><span class="title">Lock picks</span><span class="sum"></span><span class="act"></span>
+            <span class="num">4</span><span class="title">Waiting for picks</span><span class="sum"></span><span class="act"></span>
           </button>
           <div class="stepbody">
-            <p>Picks lock by themselves at the lock time. This button locks them early, for good.</p>
-            <button type="button" class="btn gold go" id="lockBtn">Lock picks now</button>
+            <p id="lockHelp"></p>
+            <ul class="mlist" id="waiting"></ul>
+            <button type="button" class="btn ghost" id="addMoreBtn">Add a player</button>
+            <p class="note">Everyone in already? <button type="button" class="linkbtn" id="lockBtn">Lock picks early</button></p>
           </div>
         </section>
         <section class="step" data-step="5">

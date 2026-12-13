@@ -12,7 +12,7 @@ const signed = n => n > 0 ? `+${n}` : String(n);
 export const emptyGroups = golfers => GROUPS.filter(g => !golfers.some(x => x.group_no === g));
 
 /* ---- Admin ---- */
-const TITLES = ['Odds and groups', 'Invite players', 'Open picks and email invitations', 'Lock picks', "Email everyone's picks", 'End pool'];
+const TITLES = ['Odds and groups', 'Invite players', 'Open picks and email invitations', 'Waiting for picks', "Email everyone's picks", 'End pool'];
 
 // The admin page as one checklist. stage is setup, open or locked.
 export function stepList({ stage, golfers, invitations, entries, pastLock = false }) {
@@ -30,14 +30,14 @@ export function stepList({ stage, golfers, invitations, entries, pastLock = fals
     [golfers.length ? `${golfers.length} golfers` : '', grouped, !locked],
     [invited ? `${invitations.length} invited` : '', invited, !locked],
     [sent ? `${sent} of ${invitations.length} sent` : '', !setup && invited && sent === invitations.length, open || (setup && grouped && invited)],
-    ['', locked, open],
+    [open ? `${entrants.length} of ${invitations.length} in` : '', locked, open],
     [locked && entrants.length ? `${mailed} of ${entrants.length} sent` : '', locked && entrants.length > 0 && mailed === entrants.length, locked],
     ['', false, locked],
   ];
   const steps = rows.map(([summary, done, available], i) => ({ n: i + 1, title: TITLES[i], summary, done, available }));
 
   const current = setup ? (!grouped ? 1 : !invited ? 2 : 3)
-    : open ? (sent ? 4 : 3)
+    : open ? (!invited ? 2 : sent < invitations.length ? 3 : 4)
     : mailed < entrants.length ? 5 : 6;
 
   const openHelp = open ? 'Each player gets their own pick link, sent from your Gmail. To send one again, open step 2.'
@@ -74,6 +74,16 @@ export function memberLists(members, invitations, locked, open = false) {
     others: others.join('') || '<li class="none">Everyone is invited.</li>',
     invited: invited.join('') || '<li class="none">Nobody yet.</li>',
   };
+}
+
+// Who has not picked yet, with a way to send each of them their link again.
+export function waitingList(members, invitations, entries) {
+  const byId = new Map(members.map(m => [m.id, m]));
+  const entered = new Set(entries.map(e => e.invitation_id));
+  return invitations.filter(i => !entered.has(i.id)).map(i => ({ i, m: byId.get(i.member_id) })).filter(x => x.m)
+    .map(({ i, m }) => `<li>${person(m)}${i.sent_at
+      ? `<button class="mv" data-resend="${esc(i.id)}" aria-label="Send ${esc(m.name)}'s link again">Send again</button>`
+      : '<span class="tiny">Not emailed yet</span>'}</li>`).join('') || `<li class="none">${esc("Everyone's picks are in.")}</li>`;
 }
 
 export function entryRows(members, invitations, entries, stage) {
