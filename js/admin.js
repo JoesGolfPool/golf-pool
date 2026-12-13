@@ -2,7 +2,7 @@ import { $, $$, show, client, ask, toast } from './dom.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
 import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, defaultTee } from './logic.js';
-import { money, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion } from './views.js';
+import { money, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion } from './views.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
 // Read before Supabase touches the address bar.
@@ -106,7 +106,6 @@ function render() {
   steps = list;
   drawSteps();
   $('#openHelp').textContent = list.openHelp;
-  $('#openBtn').disabled = !list.canOpen;
   $('#boardHref').href = `board.html#t=${encodeURIComponent(t.id)}`;
 
   const lists = memberLists(state.members, state.invitations, locked, now === 'open');
@@ -167,10 +166,6 @@ function closePool() {
 }
 $('#cancelBtn').addEventListener('click', closePool);
 
-$('#openBtn').addEventListener('click', () => {
-  const { id, name } = state.tournament;
-  if (confirm(`Open picks for ${name}?`)) run(() => ask(db.from('tournaments').update({ status: 'open' }).eq('id', id)));
-});
 $('#lockBtn').addEventListener('click', () => {
   const { id } = state.tournament;
   if (confirm('Lock picks now? Nobody can change or add picks afterwards. This cannot be undone.')) {
@@ -265,11 +260,11 @@ const kept = () => JSON.parse(sessionStorage.getItem(GOOGLE));
 let sending = false;
 
 function drawEmailButtons() {
-  const { invites, picks } = emailButtons(stage(), state.invitations, state.entries);
+  const { invites, picks } = emailButtons(stage(), state.invitations, state.entries, steps?.canOpen);
   Object.assign($('#invitesBtn'), { textContent: invites.label, disabled: sending || invites.disabled });
   Object.assign($('#picksBtn'), { textContent: picks.label, disabled: sending || picks.disabled });
   $('#previewBtn').disabled = sending;
-  const wanted = [4, 6].includes(steps && openStep()) || $('#sendNote').textContent || $('#previewNote').textContent;
+  const wanted = [3, 5].includes(steps && openStep()) || $('#sendNote').textContent || $('#previewNote').textContent;
   show($('#googleAgain'), !liveToken(kept()) && !!wanted);
 }
 
@@ -293,9 +288,26 @@ async function email(action, more = {}) {
   await load();
 }
 
-$('#invitesBtn').addEventListener('click', () => {
+// One button: before picks are open it opens them, then emails whoever has not had a link.
+$('#invitesBtn').addEventListener('click', async () => {
+  if (sending) return;
+  // No Google permission means nothing could be sent, so leave picks closed.
+  if (!liveToken(kept())) {
+    $('#sendNote').textContent = sendSummary({ error: 'google' });
+    return drawEmailButtons();
+  }
+  const { id, name } = state.tournament;
+  const now = stage();
   const count = state.invitations.filter(i => !i.sent_at).length;
-  if (confirm(`Email invitations to ${count} people from your Gmail?`)) email('invites');
+  if (!confirm(invitationQuestion({ name, stage: now, count }))) return;
+  if (now === 'setup') {
+    sending = true;
+    drawEmailButtons();
+    await run(() => ask(db.from('tournaments').update({ status: 'open' }).eq('id', id)));
+    sending = false;
+    if (stage() !== 'open') return drawEmailButtons();
+  }
+  await email('invites');
 });
 $('#picksBtn').addEventListener('click', () => {
   if (confirm("Email everyone's picks to the entrants from your Gmail?")) email('picks');

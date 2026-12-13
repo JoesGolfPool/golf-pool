@@ -12,7 +12,7 @@ const signed = n => n > 0 ? `+${n}` : String(n);
 export const emptyGroups = golfers => GROUPS.filter(g => !golfers.some(x => x.group_no === g));
 
 /* ---- Admin ---- */
-const TITLES = ['Odds and groups', 'Invite players', 'Open picks', 'Email invitations', 'Lock picks', "Email everyone's picks", 'End pool'];
+const TITLES = ['Odds and groups', 'Invite players', 'Open picks and email invitations', 'Lock picks', "Email everyone's picks", 'End pool'];
 
 // The admin page as one checklist. stage is setup, open or locked.
 export function stepList({ stage, golfers, invitations, entries, pastLock = false }) {
@@ -29,8 +29,7 @@ export function stepList({ stage, golfers, invitations, entries, pastLock = fals
     // [summary, done, available]
     [golfers.length ? `${golfers.length} golfers` : '', grouped, !locked],
     [invited ? `${invitations.length} invited` : '', invited, !locked],
-    ['', !setup, setup && grouped && invited],
-    [sent ? `${sent} of ${invitations.length} sent` : '', invited && sent === invitations.length, open],
+    [sent ? `${sent} of ${invitations.length} sent` : '', !setup && invited && sent === invitations.length, open || (setup && grouped && invited)],
     ['', locked, open],
     [locked && entrants.length ? `${mailed} of ${entrants.length} sent` : '', locked && entrants.length > 0 && mailed === entrants.length, locked],
     ['', false, locked],
@@ -38,14 +37,15 @@ export function stepList({ stage, golfers, invitations, entries, pastLock = fals
   const steps = rows.map(([summary, done, available], i) => ({ n: i + 1, title: TITLES[i], summary, done, available }));
 
   const current = setup ? (!grouped ? 1 : !invited ? 2 : 3)
-    : open ? (sent ? 5 : 4)
-    : mailed < entrants.length ? 6 : 7;
+    : open ? (sent ? 4 : 3)
+    : mailed < entrants.length ? 5 : 6;
 
-  const openHelp = pastLock ? 'The lock time has passed, so picks cannot open. Cancel this pool and create a new one with a later first tee.'
+  const openHelp = open ? 'Each player gets their own pick link, sent from your Gmail. To send one again, open step 2.'
+    : pastLock ? 'The lock time has passed, so picks cannot open. Cancel this pool and create a new one with a later first tee.'
     : !golfers.length ? 'Paste the odds under step 1 first.'
     : empty.length ? `Group ${empty.join(', ')} has no golfers, so nobody could pick. Paste a fuller list under step 1.`
     : !invited ? 'Invite at least one player under step 2.'
-    : 'Players can submit picks once this is open. Nothing is emailed until step 4.';
+    : 'Opens picks, then emails each player their own pick link from your Gmail.';
 
   return { steps, current, canOpen: setup && grouped && invited && !pastLock, openHelp };
 }
@@ -119,16 +119,20 @@ export function boardList({ rows, best }, isOpen = () => false) {
 }
 
 /* ---- Email buttons ---- */
-export function emailButtons(stage, invitations, entries) {
+export function emailButtons(stage, invitations, entries, canOpen = false) {
   const unsent = invitations.filter(i => !i.sent_at).length;
   const entered = new Set(entries.map(e => e.invitation_id));
   const waiting = invitations.some(i => entered.has(i.id) && !i.picks_sent_at);
   const locked = stage === 'locked' || stage === 'closed';
   return {
-    invites: { label: `Email invitations (${unsent} not sent)`, disabled: stage !== 'open' || !unsent },
+    invites: stage === 'setup' ? { label: 'Open picks and email invitations', disabled: !canOpen }
+      : { label: `Email invitations (${unsent} not sent)`, disabled: stage !== 'open' || !unsent },
     picks: { label: 'Email picks', disabled: !locked || !waiting },
   };
 }
+
+export const invitationQuestion = ({ name, stage, count }) =>
+  `${stage === 'setup' ? `Open picks for ${name} and email` : 'Email invitations to'} ${count} ${count === 1 ? 'person' : 'people'} from your Gmail?`;
 
 export function sendSummary(body) {
   if (!body) return 'The email function did not answer. Check that it is deployed.';
