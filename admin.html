@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ubavejuqverronyxtcrq.supabase.co https://site.api.espn.com; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Golf Pool admin</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="frame">
+  <header class="topbar"><div class="brand">Golf Pool<span>.</span></div><button class="btn ghost hidden" id="signOut">Sign out</button></header>
+
+  <form id="gate" class="card gate hidden">
+    <h2>Admin sign-in</h2>
+    <p class="sub">Only one account can open this page. We email that account a sign-in link.</p>
+    <label for="gateEmail">Email</label>
+    <input id="gateEmail" type="email" autocomplete="email" required>
+    <p class="note" id="gateNote" role="status"></p>
+    <div class="row mt"><button class="btn" id="gateBtn" disabled>Send sign-in link</button></div>
+  </form>
+
+  <main id="app" class="hidden">
+    <div class="hero">
+      <h1 id="evTitle">No tournament yet</h1>
+      <div class="meta">
+        <span>Invited <b id="kInv">0</b></span>
+        <span>Entrants <b id="kEnt">0</b></span>
+        <span>Pot <b id="kPot">$0</b></span>
+        <span>Lock <b id="kLock">not set</b></span>
+      </div>
+      <ol class="track" id="track" aria-label="Pool stage"><li>Set up</li><li>Picks open</li><li>Live</li><li>Ended</li></ol>
+      <div class="next" id="next"><p id="nextHelp"></p><button class="btn gold" id="nextBtn"></button></div>
+      <p class="note hidden" id="boardLink"><a href="#" id="boardHref">Open the leaderboard page</a></p>
+    </div>
+
+    <form id="newEvent" class="card">
+      <h3 id="newTitle">New tournament</h3>
+      <div class="grid2">
+        <div><label for="evPick">Tournament (DP World Tour)</label><select id="evPick" required><option value="">Loading from ESPN…</option></select></div>
+        <div><label for="firstTee">First tee time (your time)</label><input id="firstTee" type="datetime-local" required></div>
+      </div>
+      <p class="note">Picks lock Wednesday 11:59 PM Eastern, or an hour before the first tee if that is earlier.</p>
+      <button class="btn mt" id="createBtn">Create tournament</button>
+    </form>
+
+    <div id="pool" class="hidden">
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="setup" aria-selected="true">Setup</button>
+        <button role="tab" data-tab="entries" aria-selected="false">Entries</button>
+      </div>
+
+      <div class="panel on" data-panel="setup">
+        <div class="card">
+          <h3>Who is invited</h3>
+          <p class="note">Your member list carries over to the next tournament.</p>
+          <div class="lists">
+            <div><h4>Not invited</h4><ul class="mlist" id="memberList"></ul><button class="btn ghost" id="addAll">Invite all</button></div>
+            <div><h4>Invited</h4><ul class="mlist" id="inviteList"></ul></div>
+          </div>
+          <label for="emails">Add members</label>
+          <textarea id="emails" rows="3" spellcheck="false" autocapitalize="off" placeholder="friend@example.com"></textarea>
+          <p class="note">One per line or separated by commas. To show a name, use Name &lt;email&gt;. New members are invited.</p>
+          <p class="emailnote" id="emailNote" role="status"></p>
+          <button class="btn ghost" id="addBtn" disabled>Add to members</button>
+          <p class="note">Emailing the invitations comes in the next step.</p>
+        </div>
+
+        <div class="card" id="oddsCard">
+          <h3>Odds and groups</h3>
+          <label for="odds">Paste the field, one golfer per line</label>
+          <textarea id="odds" rows="6" spellcheck="false" placeholder="Name +400"></textarea>
+          <p class="emailnote" id="oddsNote" role="status"></p>
+          <button class="btn ghost" id="oddsBtn" disabled>Save groups</button>
+          <p class="note">Group 1 is the top 5 by odds. Groups 2 to 5 split the middle 17/23/28/32%. Group 6 is rank 120 and up.</p>
+        </div>
+        <div class="groups" id="groups"></div>
+      </div>
+
+      <div class="panel" data-panel="entries">
+        <p class="sub">An invitation is not an entry. People are in once they submit picks. Picks stay hidden until the lock.</p>
+        <div class="card scroll flush">
+          <table><thead><tr><th>Name</th><th>Email</th><th>Submitted</th><th>Status</th></tr></thead><tbody id="entryBody"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="vendor/supabase.js"></script>
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

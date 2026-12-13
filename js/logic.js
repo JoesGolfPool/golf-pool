@@ -1,0 +1,151 @@
+// What the screens need to work out. No page or database calls, so all of it is tested directly.
+import { normalizeName, parseOdds, buildGroups, scoreGolfer, missedCutPlace } from './rules.js';
+
+/* ---- Pasted emails: one per line, or separated by commas; "Name <email>" optional ---- */
+const EMAIL = /^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/;
+
+export const isEmail = text => EMAIL.test(text.trim());
+
+export function parseList(text) {
+  const found = [], bad = [], seen = new Set();
+  const add = (name, raw) => {
+    const email = raw.trim().toLowerCase();
+    if (!isEmail(email)) { bad.push(raw.trim()); return; }
+    if (seen.has(email)) return;
+    seen.add(email);
+    found.push({ name: name || email.split('@')[0], email });
+  };
+  for (const line of text.split(/[\n;]+/)) {
+    let end = 0;
+    for (const m of line.matchAll(/<([^<>]*@[^<>]*)>/g)) {
+      const parts = line.slice(end, m.index).split(',').map(p => p.trim()).filter(Boolean);
+      parts.filter(isEmail).forEach(p => add('', p));
+      add(parts.filter(p => !isEmail(p)).join(', ').replace(/"/g, '').trim(), m[1]);
+      end = m.index + m[0].length;
+    }
+    line.slice(end).split(/[\s,]+/).filter(Boolean).forEach(x => add('', x));
+  }
+  return { found, bad };
+}
+
+export function groupsFromOdds(text) {
+  const { golfers, skipped } = parseOdds(text);
+  const rows = buildGroups(golfers).flatMap((group, i) =>
+    group.map(({ name, rank }) => ({ name, group_no: i + 1, rank })));
+  return { rows, skipped };
+}
+
+export function stageOf(tournament, now = new Date()) {
+  if (!tournament) return 'none';
+  if (tournament.status === 'open' && now >= new Date(tournament.locks_at)) return 'locked';
+  return tournament.status;
+}
+
+/* ---- Database errors in plain words ---- */
+const BY_CODE = {
+  23503: "They've been invited before, so they can't be deleted.",
+  23505: "That's already on the list.",
+};
+const BY_MESSAGE = [
+  ['golfer already picked', "Someone has already picked that golfer, so their group can't change."],
+  ['the lock is final', "Picks are locked. That can't be changed."],
+  ['picks are locked', 'Picks are locked.'],
+  ['invalid link', "That link isn't valid. Use the one in your invitation."],
+  ['one golfer from each group', 'Pick one golfer from each group.'],
+];
+
+export const friendlyError = error =>
+  BY_MESSAGE.find(([part]) => error?.message?.includes(part))?.[1]
+  ?? BY_CODE[error?.code]
+  ?? 'Something went wrong. Try again.';
+
+/* ---- Score feed (ESPN scoreboard, one event) ---- */
+const toPar = score => score === 'E' ? 0 : Number(score);
+
+// A golfer who missed the cut shows a third or later round of exactly 0; an unplayed round is empty.
+const missedCut = competitor => (competitor.linescores ?? []).some(l => l.period >= 3 && l.value === 0);
+
+export function readFeed(event) {
+  const state = event.status?.type?.state;
+  const competitors = event.competitions[0].competitors;
+  const players = new Map();
+  if (state === 'pre') return { players, fieldSize: competitors.length, missedCutCount: 0 };
+
+  const playing = competitors.filter(c => !missedCut(c)).sort((a, b) => a.order - b.order);
+  // A finished event with level scores at the top was decided by a playoff: order says who won.
+  const playoffWinner = state === 'post' && playing[1] && toPar(playing[0].score) === toPar(playing[1].score)
+    ? playing[0] : null;
+  const contenders = playing.filter(c => c !== playoffWinner);
+  const ahead = playoffWinner ? 1 : 0;
+
+  for (const c of competitors) {
+    let result;
+    if (missedCut(c)) result = { cut: true };
+    else if (c === playoffWinner) result = { cut: false, place: 1, tied: 1 };
+    else {
+      const mine = toPar(c.score);
+      result = {
+        cut: false,
+        place: 1 + ahead + contenders.filter(o => toPar(o.score) < mine).length,
+        tied: contenders.filter(o => toPar(o.score) === mine).length,
+      };
+    }
+    players.set(normalizeName(c.athlete.displayName), result);
+  }
+  return { players, fieldSize: competitors.length, missedCutCount: competitors.length - playing.length };
+}
+
+/* ---- Leaderboard ---- */
+export function buildBoard(pool, feed) {
+  const golfers = new Map(pool.golfers.map(g => [g.id, g]));
+  const line = id => {
+    const { name, rank } = golfers.get(id);
+    const result = feed.players.get(normalizeName(name));
+    const started = feed.players.size > 0;
+    const pts = result
+      ? scoreGolfer({ ...result, rank, fieldSize: feed.fieldSize, missedCutCount: feed.missedCutCount })
+      : 0;
+    const place = result?.cut ? { place: missedCutPlace(feed.fieldSize, feed.missedCutCount) } : {};
+    return { name, pts, mc: !!result?.cut, missing: started && !result, ...place };
+  };
+  const sum = lines => Math.round(lines.reduce((a, l) => a + l.pts, 0) * 100) / 100;
+
+  const entrants = pool.entrants
+    .map(e => { const lines = e.picks.map(line); return { name: e.name, lines, total: sum(lines) }; })
+    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  const rows = entrants.map(r => ({ ...r, pos: entrants.findIndex(x => x.total === r.total) + 1 }));
+
+  if (!rows.length || !feed.players.size) return { rows, best: null };
+  // The perfect card: the top scorer in each group, whether or not anyone picked them.
+  const bestLines = [1, 2, 3, 4, 5, 6].map(group => {
+    // Golfers the scores don't know would score 0 and beat everyone below par.
+    const column = pool.golfers.filter(g => g.group === group).map(g => line(g.id)).filter(l => !l.missing);
+    if (!column.length) return { name: '\u2014', pts: 0, mc: false, missing: false };
+    const top = Math.max(...column.map(l => l.pts));
+    const leaders = column.filter(l => l.pts === top);
+    const more = leaders.length > 3 ? ` and ${leaders.length - 3} more` : '';
+    const mc = leaders.every(l => l.mc);
+    return {
+      name: leaders.slice(0, 3).map(l => l.name).join(' / ') + more,
+      pts: top, mc, missing: false, ...(mc ? { place: leaders[0].place } : {}),
+    };
+  });
+  return { rows, best: { lines: bestLines, total: sum(bestLines) } };
+}
+
+// Which day to ask ESPN for. Its own calendar wins: a replay has a made-up first tee.
+export function eventDay(feed, eventId, firstTee) {
+  const listed = feed.leagues?.[0]?.calendar?.find(e => e.id === eventId)?.startDate;
+  return (listed ?? firstTee).slice(0, 10).replaceAll('-', '');
+}
+
+// What to say when an emailed link lands back on the sign-in form. Never echoes the address bar.
+export function signInProblem(href) {
+  const url = new URL(href);
+  const hash = new URLSearchParams(url.hash.slice(1));
+  const get = key => url.searchParams.get(key) ?? hash.get(key);
+  if (get('error_code') === 'otp_expired') return 'That link was already used or has expired. Send a new one and use only the newest email, once.';
+  if (get('error') || get('error_code')) return 'Sign-in failed. Send a new link.';
+  if (url.searchParams.has('code')) return 'That link has to open in the same browser that asked for it. Send a new one from here.';
+  return '';
+}

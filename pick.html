@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ubavejuqverronyxtcrq.supabase.co; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Make your picks</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="frame wide">
+  <header class="topbar"><div class="brand">Golf Pool<span>.</span></div></header>
+
+  <div class="card hidden" id="message"><h2 id="messageTitle"></h2><p class="sub" id="messageText"></p></div>
+
+  <main id="app" class="hidden">
+    <div class="hero">
+      <h1>Make your six picks</h1>
+      <p id="evName"></p>
+      <div class="meta"><span>Entry fee <b id="fee"></b></span><span>Picks lock <b id="lockAt"></b></span></div>
+    </div>
+    <form class="card" id="form">
+      <div class="grid2 gap">
+        <div><label for="nm">Your name</label><input id="nm" readonly></div>
+        <div><label for="em">Email</label><input id="em" readonly></div>
+      </div>
+      <div id="rows"></div>
+      <div class="submitbar"><span id="pickCount"></span><button class="btn" id="submitBtn" disabled>Submit my picks</button></div>
+    </form>
+    <p class="note" id="saved" role="status"></p>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="vendor/supabase.js"></script>
+<script type="module" src="js/pick.js"></script>
+</body>
+</html>

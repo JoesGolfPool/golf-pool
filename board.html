@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://ubavejuqverronyxtcrq.supabase.co https://site.api.espn.com; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<title>Pool leaderboard</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="frame wide">
+  <header class="topbar"><div class="brand">Golf Pool<span>.</span></div></header>
+
+  <div class="card hidden" id="message"><h2 id="messageTitle"></h2><p class="sub" id="messageText"></p></div>
+
+  <main id="app" class="hidden">
+    <div class="hero">
+      <div class="live" id="liveLine"></div>
+      <h1 class="mt">Pool leaderboard</h1>
+      <p id="evName"></p>
+      <div class="meta"><span>Pot <b id="pot"></b></span><span>Entrants <b id="count"></b></span><span>Paid places <b>8</b></span></div>
+    </div>
+    <div class="boardbar"><input id="findName" type="search" placeholder="Find my name" aria-label="Find my name"></div>
+    <div id="boardList" class="lbs"></div>
+    <p class="empty hidden" id="noMatch">No entrant by that name.</p>
+    <p class="sticky-note">Points are rank minus finish place, plus finish points. Scores come from ESPN and are unofficial.</p>
+  </main>
+</div>
+<script src="vendor/supabase.js"></script>
+<script type="module" src="js/board.js"></script>
+</body>
+</html>
