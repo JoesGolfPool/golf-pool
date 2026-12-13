@@ -244,3 +244,16 @@ export const boardView = (saved, narrow) => ['phone', 'desktop'].includes(saved)
 
 // A tab left in the background can be minutes stale, so fetch again as soon as it is looked at.
 export const onReturn = (doc, refresh) => doc.addEventListener('visibilitychange', () => { if (!doc.hidden) refresh(); });
+
+// ESPN shows only the current week unless asked for a date, so an older pool asks for its own.
+export async function findEvent(pool, get) {
+  const find = feed => feed.events?.find(e => e.id === pool.feed_event_id);
+  const current = await get('');
+  return find(current) ?? find(await get(`?dates=${eventDay(current, pool.feed_event_id, pool.first_tee)}`));
+}
+
+// Standings and payouts to email, or null until ESPN says the tournament is over.
+export function finalResults(pool, event) {
+  if (event?.status?.type?.state !== 'post' || !pool.entrants.length) return null;
+  return buildBoard(pool, readFeed(event)).rows.map(({ name, total, pos, pay }) => ({ name, total, pos, pay }));
+}

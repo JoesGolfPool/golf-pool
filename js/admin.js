@@ -1,14 +1,14 @@
 import { $, $$, show, client, ask, toast } from './dom.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
-import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, defaultTee, removeMember, newMembers } from './logic.js';
-import { money, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList } from './views.js';
+import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, defaultTee, removeMember, newMembers, findEvent, finalResults } from './logic.js';
+import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList } from './views.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
 // Read before Supabase touches the address bar.
 let arrivedProblem = signInProblem(location.href);
 const db = client({ flowType: 'pkce', detectSessionInUrl: true, persistSession: true });
-const state = { tournament: null, members: [], invitations: [], entries: [], golfers: [] };
+const state = { tournament: null, members: [], invitations: [], entries: [], golfers: [], results: null };
 const stage = () => stageOf(state.tournament);
 const when = t => new Date(t).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -26,16 +26,33 @@ async function load() {
     const [members, invitations, entries, golfers] = await Promise.all([
       ask(db.from('members').select('*').order('name')),
       // Name the columns: the link code column is not readable from a browser.
-      id ? ask(db.from('invitations').select('id, member_id, sent_at, picks_sent_at').eq('tournament_id', id)) : [],
+      id ? ask(db.from('invitations').select('id, member_id, sent_at, picks_sent_at, results_sent_at').eq('tournament_id', id)) : [],
       id ? ask(db.rpc('entry_status', { p_tournament: id })) : [],
       id ? ask(db.from('golfers').select('id, name, group_no, rank').eq('tournament_id', id).order('rank').order('name')) : [],
     ]);
-    Object.assign(state, { tournament, members, invitations, entries, golfers });
+    Object.assign(state, { tournament, members, invitations, entries, golfers, results: null });
     render();
+    if (stage() === 'locked') await loadResults(id);
   } catch (error) {
     console.error(error);
     toast(friendlyError(error));
   }
+}
+
+// The standings to email, worked out exactly as the leaderboard does.
+async function loadResults(id) {
+  let help = 'Sends every entrant the final standings and payouts.';
+  try {
+    const pool = await ask(db.rpc('leaderboard', { p_tournament: id }));
+    const event = await findEvent(pool, async query => (await fetch(FEED + query)).json());
+    state.results = finalResults(pool, event);
+    if (!state.results) help = 'ESPN has not marked the tournament final yet. Reload this page after it finishes.';
+  } catch (error) {
+    console.error(error);
+    help = 'Scores are not available right now. Reload this page to try again.';
+  }
+  $('#resultsHelp').textContent = help;
+  drawEmailButtons();
 }
 
 /* ---- Checklist ---- */
@@ -275,11 +292,12 @@ const kept = () => JSON.parse(sessionStorage.getItem(GOOGLE));
 let sending = false;
 
 function drawEmailButtons() {
-  const { invites, picks } = emailButtons(stage(), state.invitations, state.entries, steps?.canOpen);
+  const { invites, picks, results } = emailButtons(stage(), state.invitations, state.entries, steps?.canOpen, !!state.results);
   Object.assign($('#invitesBtn'), { textContent: invites.label, disabled: sending || invites.disabled });
   Object.assign($('#picksBtn'), { textContent: picks.label, disabled: sending || picks.disabled });
+  Object.assign($('#resultsBtn'), { textContent: results.label, disabled: sending || results.disabled });
   $('#previewBtn').disabled = sending;
-  const wanted = [3, 5].includes(steps && openStep()) || $('#sendNote').textContent || $('#previewNote').textContent;
+  const wanted = [3, 5, 6].includes(steps && openStep()) || $('#sendNote').textContent || $('#previewNote').textContent;
   show($('#googleAgain'), !liveToken(kept()) && !!wanted);
 }
 
@@ -326,6 +344,11 @@ $('#invitesBtn').addEventListener('click', async () => {
 });
 $('#picksBtn').addEventListener('click', () => {
   if (confirm("Email everyone's picks to the entrants from your Gmail?")) email('picks');
+});
+$('#resultsBtn').addEventListener('click', () => {
+  const entered = new Set(state.entries.map(e => e.invitation_id));
+  const count = state.invitations.filter(i => entered.has(i.id) && !i.results_sent_at).length;
+  if (state.results && confirm(resultsQuestion(count))) email('results', { results: state.results });
 });
 $('#previewBtn').addEventListener('click', () => email('preview'));
 

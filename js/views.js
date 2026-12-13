@@ -12,7 +12,7 @@ const signed = n => n > 0 ? `+${n}` : String(n);
 export const emptyGroups = golfers => GROUPS.filter(g => !golfers.some(x => x.group_no === g));
 
 /* ---- Admin ---- */
-const TITLES = ['Odds and Player Groupings', 'Invite Friends', 'Send Email Invites', 'Waiting for picks', "Lock - Send Email with Everyone's Picks", 'End pool'];
+const TITLES = ['Odds and Player Groupings', 'Invite Friends', 'Send Email Invites', 'Waiting for picks', "Lock - Send Email with Everyone's Picks", 'Email results', 'End pool'];
 
 // The admin page as one checklist. stage is setup, open or locked.
 export function stepList({ stage, golfers, invitations, entries, pastLock = false }) {
@@ -24,6 +24,7 @@ export function stepList({ stage, golfers, invitations, entries, pastLock = fals
   const entered = new Set(entries.map(e => e.invitation_id));
   const entrants = invitations.filter(i => entered.has(i.id));
   const mailed = entrants.filter(i => i.picks_sent_at).length;
+  const told = entrants.filter(i => i.results_sent_at).length;
 
   const rows = [
     // [summary, done, available]
@@ -32,13 +33,14 @@ export function stepList({ stage, golfers, invitations, entries, pastLock = fals
     [sent ? `${sent} of ${invitations.length} sent` : '', !setup && invited && sent === invitations.length, open || (setup && grouped && invited)],
     [open ? `${entrants.length} of ${invitations.length} in` : '', locked, open],
     [locked && entrants.length ? `${mailed} of ${entrants.length} sent` : '', locked && entrants.length > 0 && mailed === entrants.length, locked],
+    [locked && entrants.length ? `${told} of ${entrants.length} sent` : '', locked && entrants.length > 0 && told === entrants.length, locked],
     ['', false, locked],
   ];
   const steps = rows.map(([summary, done, available], i) => ({ n: i + 1, title: TITLES[i], summary, done, available }));
 
   const current = setup ? (!grouped ? 1 : !invited ? 2 : 3)
     : open ? (!invited ? 2 : sent < invitations.length ? 3 : 4)
-    : mailed < entrants.length ? 5 : 6;
+    : mailed < entrants.length ? 5 : told < entrants.length ? 6 : 7;
 
   const openHelp = open ? 'Each player gets their own pick link, sent from your Gmail. To send one again, open step 2.'
     : pastLock ? 'The lock time has passed, so picks cannot open. Cancel this pool and create a new one with a later first tee.'
@@ -129,7 +131,7 @@ export function boardList({ rows, best }, isOpen = () => false) {
 }
 
 /* ---- Email buttons ---- */
-export function emailButtons(stage, invitations, entries, canOpen = false) {
+export function emailButtons(stage, invitations, entries, canOpen = false, final = false) {
   const unsent = invitations.filter(i => !i.sent_at).length;
   const entered = new Set(entries.map(e => e.invitation_id));
   const waiting = invitations.some(i => entered.has(i.id) && !i.picks_sent_at);
@@ -138,6 +140,7 @@ export function emailButtons(stage, invitations, entries, canOpen = false) {
     invites: stage === 'setup' ? { label: 'Send Email Invites', disabled: !canOpen }
       : { label: `Email invitations (${unsent} not sent)`, disabled: stage !== 'open' || !unsent },
     picks: { label: 'Email picks', disabled: !locked || !waiting },
+    results: { label: 'Email results', disabled: !locked || !final || !invitations.some(i => entered.has(i.id) && !i.results_sent_at) },
   };
 }
 
@@ -168,9 +171,11 @@ export function closingQuestion({ name, stage, invitations, entries }) {
   }
   const entered = new Set(entries.map(e => e.invitation_id));
   const unsent = invitations.filter(i => entered.has(i.id) && !i.picks_sent_at).length;
-  return `End ${name}? It closes for good and stays on its leaderboard.` + (unsent
-    ? ` ${unsent} ${unsent === 1 ? 'entrant has' : 'entrants have'} not been emailed the picks, and the email button goes away.`
-    : '');
+  const untold = invitations.filter(i => entered.has(i.id) && !i.results_sent_at).length;
+  const owed = (count, what) => count
+    ? ` ${count} ${count === 1 ? 'entrant has' : 'entrants have'} not been emailed the ${what}, and the email button goes away.`
+    : '';
+  return `End ${name}? It closes for good and stays on its leaderboard.` + owed(unsent, 'picks') + owed(untold, 'results');
 }
 
 /* ---- Pick page ---- */
@@ -193,3 +198,6 @@ export function boardTable({ rows, best }) {
 
 // The Phone tab is the tap-to-open list; the Desktop tab is the wide table.
 export const boardFor = (view, board, isOpen) => view === 'phone' ? boardList(board, isOpen) : boardTable(board);
+
+export const resultsQuestion = count =>
+  `Email the final results and payouts to ${count} ${count === 1 ? 'entrant' : 'entrants'} from your Gmail?`;

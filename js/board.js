@@ -1,6 +1,6 @@
 import { $, $$, show, publicClient, ask } from './dom.js';
 import { FEED } from './config.js';
-import { readFeed, buildBoard, eventDay, boardView, roundsPlayed, onReturn } from './logic.js';
+import { readFeed, buildBoard, findEvent, boardView, roundsPlayed, onReturn } from './logic.js';
 import { money, pickIdFrom, boardFor } from './views.js';
 
 const db = publicClient();
@@ -45,14 +45,6 @@ function message(title, text) {
   $('#messageText').textContent = text;
 }
 
-// ESPN shows only the current week unless asked for a date, so an older pool asks for its own.
-async function fetchEvent(pool) {
-  const get = async query => (await fetch(FEED + query)).json();
-  const find = feed => feed.events?.find(e => e.id === pool.feed_event_id);
-  const current = await get('');
-  return find(current) ?? find(await get(`?dates=${eventDay(current, pool.feed_event_id, pool.first_tee)}`));
-}
-
 function filter() {
   const q = $('#findName').value.trim().toLowerCase();
   const rows = $$('#boardList [data-name]:not(.best)');
@@ -70,7 +62,7 @@ async function load() {
 
   line = 'Scores are not available right now.';
   try {
-    const event = await fetchEvent(pool);
+    const event = await findEvent(pool, async query => (await fetch(FEED + query)).json());
     if (event) {
       lastEvent = event;
       const at = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
