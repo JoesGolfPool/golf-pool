@@ -138,6 +138,7 @@ export function scoreGolfer({ rank, place, tied = 1, cut = false, fieldSize, mis
 
 /* ---- Payouts ---- */
 // Places 1-7 share what is left after last place gets half the entry fee back.
+// With fewer than 8 entrants, the places that exist share it all in the same proportions.
 const SHARES = [37, 25, 15, 10, 6, 4, 3];
 
 // totals: one number per entrant. Returns cents per entrant, in the same order.
@@ -145,9 +146,11 @@ export function payouts(totals, potCents, feeCents) {
   const order = totals.map((total, i) => ({ total, i })).sort((a, b) => b.total - a.total);
   const paid = Array(totals.length).fill(0);
   const last = Math.round(feeCents / 2);
+  const used = SHARES.slice(0, Math.max(totals.length - 1, 0)).reduce((a, b) => a + b, 0);
   // What each finishing position is worth, before ties are split.
   const worth = order.map((_, place) =>
-    place === order.length - 1 ? last : (potCents - last) * (SHARES[place] ?? 0) / 100);
+    order.length === 1 ? potCents
+    : place === order.length - 1 ? last : (potCents - last) * (SHARES[place] ?? 0) / used);
   for (let start = 0; start < order.length;) {
     let end = start;
     while (end < order.length && order[end].total === order[start].total) end++;
@@ -159,7 +162,7 @@ export function payouts(totals, potCents, feeCents) {
     start = end;
   }
   // Rounding across places must still add up to the whole pot.
-  if (totals.length > SHARES.length) paid[order[0].i] += potCents - paid.reduce((a, b) => a + b, 0);
+  if (order.length) paid[order[0].i] += potCents - paid.reduce((a, b) => a + b, 0);
   return paid;
 }
 
