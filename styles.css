@@ -49,6 +49,10 @@ input:focus,select:focus,button:focus-visible{outline:3px solid var(--gold);outl
 .btn:active{transform:translateY(1px)}
 a.btn{display:inline-flex;align-items:center;text-decoration:none}
 #lastHref{margin-top:8px}
+/* Details on the left, buttons on the right; on a narrow screen the buttons drop below, still on the right. */
+.herotop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px}
+.heroinfo{flex:1 1 320px;min-width:0}
+.heroact{margin-left:auto;text-align:right}
 .btn.ghost{background:none;color:var(--green);border:1px solid var(--green)}
 .btn.ghost:hover{background:var(--ok-soft)}
 .btn.gold{background:var(--gold);color:var(--on-primary)}
