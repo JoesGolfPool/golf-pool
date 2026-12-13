@@ -190,3 +190,22 @@ export function defaultTee(startDate, now = new Date()) {
   const two = n => String(n).padStart(2, '0');
   return `${tee.getFullYear()}-${two(tee.getMonth() + 1)}-${two(tee.getDate())}T07:00`;
 }
+
+/* ---- Members ---- */
+// Erased when they have no pool history; hidden when they do (the database refuses: 23503, or 23001 from Postgres 18).
+export async function removeMember({ erase, hide }) {
+  try { await erase(); }
+  catch (error) {
+    if (error.code !== '23503' && error.code !== '23001') throw error;
+    await hide();
+  }
+}
+
+// Of the pasted people: who is new, and which deleted members to bring back.
+export function newMembers(found, members) {
+  const known = new Map(members.map(m => [m.email, m]));
+  return {
+    fresh: found.filter(p => !known.has(p.email)),
+    restore: found.filter(p => known.get(p.email)?.removed_at).map(p => known.get(p.email).id),
+  };
+}

@@ -1,7 +1,7 @@
 import { $, $$, show, client, ask, toast } from './dom.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
-import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, defaultTee } from './logic.js';
+import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, defaultTee, removeMember, newMembers } from './logic.js';
 import { money, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion } from './views.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
@@ -24,7 +24,7 @@ async function load() {
     const [tournament] = await ask(db.from('tournaments').select('*').order('created_at', { ascending: false }).limit(1));
     const id = tournament?.id;
     const [members, invitations, entries, golfers] = await Promise.all([
-      ask(db.from('members').select('id, name, email').order('name')),
+      ask(db.from('members').select('*').order('name')),
       // Name the columns: the link code column is not readable from a browser.
       id ? ask(db.from('invitations').select('id, member_id, sent_at, picks_sent_at').eq('tournament_id', id)) : [],
       id ? ask(db.rpc('entry_status', { p_tournament: id })) : [],
@@ -111,7 +111,7 @@ function render() {
   const lists = memberLists(state.members, state.invitations, locked, now === 'open');
   $('#memberList').innerHTML = lists.others;
   $('#inviteList').innerHTML = lists.invited;
-  $('#addAll').disabled = locked || state.invitations.length === state.members.length;
+  $('#addAll').disabled = locked || !uninvited().length;
   $('#entryBody').innerHTML = entryRows(state.members, state.invitations, state.entries, now);
   $('#groups').innerHTML = state.golfers.length ? groupCards(state.golfers) : '';
   show($('#oddsCard'), !locked);
@@ -180,21 +180,22 @@ const invite = memberIds => ask(db.from('invitations')
 
 function checkEmails() {
   const { found, bad } = parseList($('#emails').value);
-  const known = new Set(state.members.map(m => m.email));
-  const fresh = found.filter(p => !known.has(p.email));
+  const { fresh, restore } = newMembers(found, state.members);
+  const added = fresh.length + restore.length;
   $('#addBtn').disabled = stage() === 'locked' || !found.length || bad.length > 0;
   $('#emailNote').textContent = bad.length ? `Not an email address: ${bad.join(', ')}`
-    : found.length ? `${fresh.length} new, ${found.length - fresh.length} already on the list.` : '';
+    : found.length ? `${added} new, ${found.length - added} already on the list.` : '';
   $('#emailNote').classList.toggle('bad', bad.length > 0);
-  return { found, fresh };
+  return { found, fresh, restore };
 }
 $('#emails').addEventListener('input', checkEmails);
 
 $('#addBtn').addEventListener('click', () => {
-  const { found, fresh } = checkEmails();
+  const { found, fresh, restore } = checkEmails();
   $('#addBtn').disabled = true;
   run(async () => {
     if (fresh.length) await ask(db.from('members').insert(fresh));
+    if (restore.length) await ask(db.from('members').update({ removed_at: null }).in('id', restore));
     const all = await ask(db.from('members').select('id, email').in('email', found.map(p => p.email)));
     const invited = new Set(state.invitations.map(i => i.member_id));
     const ids = all.map(m => m.id).filter(id => !invited.has(id));
@@ -203,10 +204,11 @@ $('#addBtn').addEventListener('click', () => {
   });
 });
 
-$('#addAll').addEventListener('click', () => {
+function uninvited() {
   const invited = new Set(state.invitations.map(i => i.member_id));
-  run(() => invite(state.members.map(m => m.id).filter(id => !invited.has(id))));
-});
+  return state.members.filter(m => !m.removed_at && !invited.has(m.id));
+}
+$('#addAll').addEventListener('click', () => run(() => invite(uninvited().map(m => m.id))));
 
 $('.lists').addEventListener('click', event => {
   const button = event.target.closest('button.mv');
@@ -222,7 +224,10 @@ $('.lists').addEventListener('click', event => {
     }
   }
   if (del && confirm(`Delete ${state.members.find(m => m.id === del)?.name} from your member list?`)) {
-    run(() => ask(db.from('members').delete().eq('id', del)));
+    run(() => removeMember({
+      erase: () => ask(db.from('members').delete().eq('id', del)),
+      hide: () => ask(db.from('members').update({ removed_at: new Date().toISOString() }).eq('id', del)),
+    }));
   }
 });
 

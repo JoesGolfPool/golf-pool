@@ -61,7 +61,7 @@ const off = disabled => disabled ? ' disabled' : '';
 
 export function memberLists(members, invitations, locked, open = false) {
   const byMember = new Map(invitations.map(i => [i.member_id, i]));
-  const others = members.filter(m => !byMember.has(m.id)).map(m => `<li>${person(m)}
+  const others = members.filter(m => !byMember.has(m.id) && !m.removed_at).map(m => `<li>${person(m)}
     <button class="mv" data-invite="${esc(m.id)}" aria-label="Invite ${esc(m.name)}"${off(locked)}>Invite</button>
     <button class="mv del" data-del="${esc(m.id)}" aria-label="Delete ${esc(m.name)}"${off(locked)}>Delete</button></li>`);
   const invited = members.filter(m => byMember.has(m.id)).map(m => {
