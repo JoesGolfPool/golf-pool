@@ -12,21 +12,42 @@ const signed = n => n > 0 ? `+${n}` : String(n);
 export const emptyGroups = golfers => GROUPS.filter(g => !golfers.some(x => x.group_no === g));
 
 /* ---- Admin ---- */
-export function nextStep(stage, { invited, empty }) {
-  if (stage === 'setup') {
-    const help = empty.length === GROUPS.length ? 'Paste the odds under Setup to build the groups.'
-      : empty.length ? `Group ${empty.join(', ')} has no golfers, so nobody could pick. Paste the odds under Setup.`
-      : !invited ? 'Invite at least one member under Setup.'
-      : 'Check the groups and who is invited, then open picks.';
-    return { action: 'open', label: 'Open picks', disabled: empty.length > 0 || !invited, help };
-  }
-  if (stage === 'open') {
-    return { action: 'lock', label: 'Lock picks now', disabled: false, help: 'Picks lock by themselves at the lock time. This locks them early, for good.' };
-  }
-  if (stage === 'locked') {
-    return { action: 'end', label: 'End pool', disabled: true, help: 'Picks are locked. Ending the pool and payouts come in the next step.' };
-  }
-  return { action: 'none', label: 'Pool ended', disabled: true, help: 'This pool is closed.' };
+const TITLES = ['Odds and groups', 'Invite players', 'Open picks', 'Email invitations', 'Lock picks', "Email everyone's picks", 'End pool'];
+
+// The admin page as one checklist. stage is setup, open or locked.
+export function stepList({ stage, golfers, invitations, entries, pastLock = false }) {
+  const setup = stage === 'setup', open = stage === 'open', locked = stage === 'locked';
+  const empty = emptyGroups(golfers);
+  const grouped = golfers.length > 0 && !empty.length;
+  const invited = invitations.length > 0;
+  const sent = invitations.filter(i => i.sent_at).length;
+  const entered = new Set(entries.map(e => e.invitation_id));
+  const entrants = invitations.filter(i => entered.has(i.id));
+  const mailed = entrants.filter(i => i.picks_sent_at).length;
+
+  const rows = [
+    // [summary, done, available]
+    [golfers.length ? `${golfers.length} golfers` : '', grouped, !locked],
+    [invited ? `${invitations.length} invited` : '', invited, !locked],
+    ['', !setup, setup && grouped && invited],
+    [sent ? `${sent} of ${invitations.length} sent` : '', invited && sent === invitations.length, open],
+    ['', locked, open],
+    [locked && entrants.length ? `${mailed} of ${entrants.length} sent` : '', locked && entrants.length > 0 && mailed === entrants.length, locked],
+    ['', false, locked],
+  ];
+  const steps = rows.map(([summary, done, available], i) => ({ n: i + 1, title: TITLES[i], summary, done, available }));
+
+  const current = setup ? (!grouped ? 1 : !invited ? 2 : 3)
+    : open ? (sent ? 5 : 4)
+    : mailed < entrants.length ? 6 : 7;
+
+  const openHelp = pastLock ? 'The lock time has passed, so picks cannot open. Cancel this pool and create a new one with a later first tee.'
+    : !golfers.length ? 'Paste the odds under step 1 first.'
+    : empty.length ? `Group ${empty.join(', ')} has no golfers, so nobody could pick. Paste a fuller list under step 1.`
+    : !invited ? 'Invite at least one player under step 2.'
+    : 'Players can submit picks once this is open. Nothing is emailed until step 4.';
+
+  return { steps, current, canOpen: setup && grouped && invited && !pastLock, openHelp };
 }
 
 export const groupCards = golfers => GROUPS.map(g => {
@@ -38,14 +59,15 @@ export const groupCards = golfers => GROUPS.map(g => {
 const person = m => `<span class="pname">${esc(m.name)}<small>${esc(m.email)}</small></span>`;
 const off = disabled => disabled ? ' disabled' : '';
 
-export function memberLists(members, invitations, locked) {
+export function memberLists(members, invitations, locked, open = false) {
   const byMember = new Map(invitations.map(i => [i.member_id, i]));
   const others = members.filter(m => !byMember.has(m.id)).map(m => `<li>${person(m)}
     <button class="mv" data-invite="${esc(m.id)}" aria-label="Invite ${esc(m.name)}"${off(locked)}>Invite</button>
     <button class="mv del" data-del="${esc(m.id)}" aria-label="Delete ${esc(m.name)}"${off(locked)}>Delete</button></li>`);
   const invited = members.filter(m => byMember.has(m.id)).map(m => {
     const invitation = byMember.get(m.id);
-    return `<li>${person(m)}${invitation.sent_at ? '<span class="tiny">Sent</span>' : ''}
+    return `<li>${person(m)}${invitation.sent_at ? '<span class="tiny">Sent</span>' : ''}${open && invitation.sent_at
+      ? `<button class="mv" data-resend="${esc(invitation.id)}" aria-label="Send ${esc(m.name)}'s link again">Send again</button>` : ''}
     <button class="mv" data-uninvite="${esc(invitation.id)}" aria-label="Remove ${esc(m.name)}"${off(locked || invitation.sent_at)}>Remove</button></li>`;
   });
   return {
@@ -77,11 +99,11 @@ export const pickRows = (golfers, picks) => GROUPS.map(g => `<div class="pick">
   }</select></div></div>`).join('');
 
 /* ---- Leaderboard ---- */
-function boardRow(key, cls, pos, who, total, lines, open) {
+function boardRow(key, cls, pos, who, total, lines, open, pay) {
   // data-who: rows move when scores change, so open rows are remembered by name.
   return `<div class="lb ${cls}" data-name="${esc(who.toLowerCase())}">
     <button class="lbhead" data-key="${key}" data-who="${esc(key === 'best' ? key : who)}" aria-expanded="${open}" aria-controls="lb-${key}">
-      <span class="pos">${pos}</span><span class="who">${esc(who)}</span><span class="total">${total}</span><span class="chev" aria-hidden="true"></span>
+      <span class="pos">${pos}</span><span class="who">${esc(who)}</span><span class="pay">${pay ? money(pay) : ''}</span><span class="total">${total}</span><span class="chev" aria-hidden="true"></span>
     </button>
     <ul class="picks${open ? '' : ' hidden'}" id="lb-${key}">${lines.map((l, g) =>
       `<li><span class="gl">Group ${g + 1}</span><span>${esc(l.name)}${
@@ -93,5 +115,50 @@ function boardRow(key, cls, pos, who, total, lines, open) {
 export function boardList({ rows, best }, isOpen = () => false) {
   const top = best ? boardRow('best', 'best', '', 'Best picks', best.total, best.lines, isOpen('best')) : '';
   return top + rows.map((r, i) =>
-    boardRow(String(i), r.pos === 1 ? 'lead' : '', r.pos, r.name, r.total, r.lines, isOpen(r.name))).join('');
+    boardRow(String(i), r.pos === 1 ? 'lead' : '', r.pos, r.name, r.total, r.lines, isOpen(r.name), r.pay)).join('');
 }
+
+/* ---- Email buttons ---- */
+export function emailButtons(stage, invitations, entries) {
+  const unsent = invitations.filter(i => !i.sent_at).length;
+  const entered = new Set(entries.map(e => e.invitation_id));
+  const waiting = invitations.some(i => entered.has(i.id) && !i.picks_sent_at);
+  const locked = stage === 'locked' || stage === 'closed';
+  return {
+    invites: { label: `Email invitations (${unsent} not sent)`, disabled: stage !== 'open' || !unsent },
+    picks: { label: 'Email picks', disabled: !locked || !waiting },
+  };
+}
+
+export function sendSummary(body) {
+  if (!body) return 'The email function did not answer. Check that it is deployed.';
+  const { sent = 0, failed = [], held = 0, skipped = 0, error, detail } = body;
+  const counted = `Sent ${sent}.`;
+  if (error === 'google') {
+    return [sent ? counted : '', 'Sign in with Google again to send.', detail ? `Gmail said: ${detail}` : ''].filter(Boolean).join(' ');
+  }
+  if (error) return `Not sent: ${error}`;
+  return [
+    counted,
+    failed.length ? `Failed ${failed.length}: ${failed.join(', ')}.` : '',
+    held ? `Held back ${held}: until the site is published, only your own address gets mail.` : '',
+    skipped ? `Skipped ${skipped} test ${skipped === 1 ? 'address' : 'addresses'}.` : '',
+    !detail ? '' : failed.length ? `Gmail said: ${detail}` : detail,
+  ].filter(Boolean).join(' ');
+}
+
+/* ---- Ending a pool ---- */
+export function closingQuestion({ name, stage, invitations, entries }) {
+  if (stage !== 'locked') {
+    return `Cancel ${name}? It closes for good, and any picks already submitted become visible on the leaderboard.`;
+  }
+  const entered = new Set(entries.map(e => e.invitation_id));
+  const unsent = invitations.filter(i => entered.has(i.id) && !i.picks_sent_at).length;
+  return `End ${name}? It closes for good and stays on its leaderboard.` + (unsent
+    ? ` ${unsent} ${unsent === 1 ? 'entrant has' : 'entrants have'} not been emailed the picks, and the email button goes away.`
+    : '');
+}
+
+/* ---- Pick page ---- */
+const UNTIL = 'You can change them until the Admin locks in the picks.';
+export const pickNotes = { sent: `Picks sent. ${UNTIL}`, back: `Your picks are in. ${UNTIL}` };

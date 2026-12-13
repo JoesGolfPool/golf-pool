@@ -1,6 +1,6 @@
 import { $, $$, show, publicClient, ask, toast } from './dom.js';
 import { friendlyError } from './logic.js';
-import { money, pickRows, pickIdFrom } from './views.js';
+import { money, pickRows, pickIdFrom, pickNotes } from './views.js';
 
 const db = publicClient();
 // After the #, so the link code is never sent to the web server.
@@ -37,7 +37,7 @@ async function load() {
   $('#nm').value = page.name;
   $('#em').value = page.email;
   $('#rows').innerHTML = pickRows(page.golfers, page.picks);
-  $('#saved').textContent = page.picks.length ? 'Your picks are in. You can change them until the lock.' : '';
+  $('#saved').textContent = page.picks.length ? pickNotes.back : '';
   count();
 }
 
@@ -48,8 +48,8 @@ $('#form').addEventListener('submit', async event => {
   $('#submitBtn').disabled = true;
   try {
     await ask(db.rpc('submit_picks', { p_token: token, p_golfers: $$('.pk').map(s => s.value) }));
-    $('#saved').textContent = 'Picks received. You can change them until the lock.';
-    toast('Picks received.');
+    $('#saved').textContent = pickNotes.sent;
+    toast('Picks sent.');
     $('#submitBtn').disabled = false;
   } catch (error) {
     console.error(error);

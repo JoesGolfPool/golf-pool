@@ -14,7 +14,9 @@
 
   <form id="gate" class="card gate hidden">
     <h2>Admin sign-in</h2>
-    <p class="sub">Only one account can open this page. We email that account a sign-in link.</p>
+    <p class="sub">Only pool admins can open this page.</p>
+    <div class="row mt"><button type="button" class="btn gold" id="googleBtn">Sign in with Google</button></div>
+    <p class="note">Or get a sign-in link by email.</p>
     <label for="gateEmail">Email</label>
     <input id="gateEmail" type="email" autocomplete="email" required>
     <p class="note" id="gateNote" role="status"></p>
@@ -24,15 +26,14 @@
   <main id="app" class="hidden">
     <div class="hero">
       <h1 id="evTitle">No tournament yet</h1>
-      <div class="meta">
+      <div class="meta" id="meta">
         <span>Invited <b id="kInv">0</b></span>
         <span>Entrants <b id="kEnt">0</b></span>
         <span>Pot <b id="kPot">$0</b></span>
         <span>Lock <b id="kLock">not set</b></span>
       </div>
-      <ol class="track" id="track" aria-label="Pool stage"><li>Set up</li><li>Picks open</li><li>Live</li><li>Ended</li></ol>
-      <div class="next" id="next"><p id="nextHelp"></p><button class="btn gold" id="nextBtn"></button></div>
       <p class="note hidden" id="boardLink"><a href="#" id="boardHref">Open the leaderboard page</a></p>
+      <p class="note hidden" id="lastPool">Last pool: <span id="lastName"></span> · <a href="#" id="lastHref">leaderboard</a></p>
     </div>
 
     <form id="newEvent" class="card">
@@ -41,41 +42,104 @@
         <div><label for="evPick">Tournament (DP World Tour)</label><select id="evPick" required><option value="">Loading from ESPN…</option></select></div>
         <div><label for="firstTee">First tee time (your time)</label><input id="firstTee" type="datetime-local" required></div>
       </div>
+      <p class="note">Starts at 7:00 AM; change it to the real first tee.</p>
       <p class="note">Picks lock Wednesday 11:59 PM Eastern, or an hour before the first tee if that is earlier.</p>
       <button class="btn mt" id="createBtn">Create tournament</button>
     </form>
 
     <div id="pool" class="hidden">
       <div class="tabs" role="tablist">
-        <button role="tab" data-tab="setup" aria-selected="true">Setup</button>
+        <button role="tab" data-tab="setup" aria-selected="true">Steps</button>
         <button role="tab" data-tab="entries" aria-selected="false">Entries</button>
       </div>
 
       <div class="panel on" data-panel="setup">
-        <div class="card">
-          <h3>Who is invited</h3>
-          <p class="note">Your member list carries over to the next tournament.</p>
-          <div class="lists">
-            <div><h4>Not invited</h4><ul class="mlist" id="memberList"></ul><button class="btn ghost" id="addAll">Invite all</button></div>
-            <div><h4>Invited</h4><ul class="mlist" id="inviteList"></ul></div>
+        <section class="step" data-step="1">
+          <button type="button" class="stephead" aria-expanded="false">
+            <span class="num">1</span><span class="title">Odds and groups</span><span class="sum"></span><span class="act"></span>
+          </button>
+          <div class="stepbody">
+            <div id="oddsCard">
+              <label for="odds">Paste the field: one golfer per line, or a list copied from Oddschecker</label>
+              <textarea id="odds" rows="6" spellcheck="false" placeholder="Name +400"></textarea>
+              <p class="emailnote" id="oddsNote" role="status"></p>
+              <button class="btn go" id="oddsBtn" disabled>Save groups</button>
+              <p class="note">Group 1 is the top 5 by odds. Groups 2 to 5 split the middle 17/23/28/32%. Group 6 is rank 120 and up.</p>
+            </div>
+            <div class="groups" id="groups"></div>
           </div>
-          <label for="emails">Add members</label>
-          <textarea id="emails" rows="3" spellcheck="false" autocapitalize="off" placeholder="friend@example.com"></textarea>
-          <p class="note">One per line or separated by commas. To show a name, use Name &lt;email&gt;. New members are invited.</p>
-          <p class="emailnote" id="emailNote" role="status"></p>
-          <button class="btn ghost" id="addBtn" disabled>Add to members</button>
-          <p class="note">Emailing the invitations comes in the next step.</p>
+        </section>
+        <section class="step" data-step="2">
+          <button type="button" class="stephead" aria-expanded="false">
+            <span class="num">2</span><span class="title">Invite players</span><span class="sum"></span><span class="act"></span>
+          </button>
+          <div class="stepbody">
+            <p class="note">Your member list carries over to the next tournament.</p>
+            <div class="lists">
+              <div><h4>Not invited</h4><ul class="mlist" id="memberList"></ul><button class="btn ghost" id="addAll">Invite all</button></div>
+              <div><h4>Invited</h4><ul class="mlist" id="inviteList"></ul></div>
+            </div>
+            <label for="emails">Add members</label>
+            <textarea id="emails" rows="3" spellcheck="false" autocapitalize="off" placeholder="friend@example.com"></textarea>
+            <p class="note">One per line or separated by commas. To show a name, use Name &lt;email&gt;. New members are invited.</p>
+            <p class="emailnote" id="emailNote" role="status"></p>
+            <button class="btn ghost" id="addBtn" disabled>Add to members</button>
+          </div>
+        </section>
+        <section class="step" data-step="3">
+          <button type="button" class="stephead" aria-expanded="false">
+            <span class="num">3</span><span class="title">Open picks</span><span class="sum"></span><span class="act"></span>
+          </button>
+          <div class="stepbody">
+            <p id="openHelp"></p>
+            <button type="button" class="btn gold go" id="openBtn">Open picks</button>
+          </div>
+        </section>
+        <section class="step" data-step="4">
+          <button type="button" class="stephead" aria-expanded="false">
+            <span class="num">4</span><span class="title">Email invitations</span><span class="sum"></span><span class="act"></span>
+          </button>
+          <div class="stepbody">
+            <p>Each player gets their own pick link, sent from your Gmail. To send one again, open step 2.</p>
+            <button type="button" class="btn gold go" id="invitesBtn" disabled>Email invitations</button>
+          </div>
+        </section>
+        <section class="step" data-step="5">
+          <button type="button" class="stephead" aria-expanded="false">
+            <span class="num">5</span><span class="title">Lock picks</span><span class="sum"></span><span class="act"></span>
+          </button>
+          <div class="stepbody">
+            <p>Picks lock by themselves at the lock time. This button locks them early, for good.</p>
+            <button type="button" class="btn gold go" id="lockBtn">Lock picks now</button>
+          </div>
+        </section>
+        <section class="step" data-step="6">
+          <button type="button" class="stephead" aria-expanded="false">
+            <span class="num">6</span><span class="title">Email everyone's picks</span><span class="sum"></span><span class="act"></span>
+          </button>
+          <div class="stepbody">
+            <p>Sends every entrant the full list of picks. Do this before ending the pool.</p>
+            <button type="button" class="btn gold go" id="picksBtn" disabled>Email picks</button>
+          </div>
+        </section>
+        <section class="step" data-step="7">
+          <button type="button" class="stephead" aria-expanded="false">
+            <span class="num">7</span><span class="title">End pool</span><span class="sum"></span><span class="act"></span>
+          </button>
+          <div class="stepbody">
+            <p>Closes the pool and clears this page. The leaderboard stays.</p>
+            <button type="button" class="btn gold go" id="endBtn">End pool</button>
+          </div>
+        </section>
+        <div id="mailbar">
+          <div class="row hidden" id="googleAgain"><button type="button" class="btn" id="googleAgainBtn">Sign in with Google to send</button></div>
+          <p class="emailnote" id="sendNote" role="status"></p>
         </div>
-
-        <div class="card" id="oddsCard">
-          <h3>Odds and groups</h3>
-          <label for="odds">Paste the field, one golfer per line</label>
-          <textarea id="odds" rows="6" spellcheck="false" placeholder="Name +400"></textarea>
-          <p class="emailnote" id="oddsNote" role="status"></p>
-          <button class="btn ghost" id="oddsBtn" disabled>Save groups</button>
-          <p class="note">Group 1 is the top 5 by odds. Groups 2 to 5 split the middle 17/23/28/32%. Group 6 is rank 120 and up.</p>
+        <div class="foot">
+          <button type="button" class="linkbtn" id="previewBtn">Email me a preview</button>
+          <button type="button" class="linkbtn" id="cancelBtn">Cancel this pool</button>
         </div>
-        <div class="groups" id="groups"></div>
+        <p class="emailnote" id="previewNote" role="status"></p>
       </div>
 
       <div class="panel" data-panel="entries">

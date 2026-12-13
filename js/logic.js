@@ -1,5 +1,5 @@
 // What the screens need to work out. No page or database calls, so all of it is tested directly.
-import { normalizeName, parseOdds, buildGroups, scoreGolfer, missedCutPlace } from './rules.js';
+import { normalizeName, parseOdds, buildGroups, scoreGolfer, missedCutPlace, lockTime, payouts } from './rules.js';
 
 /* ---- Pasted emails: one per line, or separated by commas; "Name <email>" optional ---- */
 const EMAIL = /^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/;
@@ -114,6 +114,11 @@ export function buildBoard(pool, feed) {
     .map(e => { const lines = e.picks.map(line); return { name: e.name, lines, total: sum(lines) }; })
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   const rows = entrants.map(r => ({ ...r, pos: entrants.findIndex(x => x.total === r.total) + 1 }));
+  // Money means nothing until someone has a score.
+  if (feed.players.size) {
+    const fee = pool.entry_fee_cents;
+    payouts(rows.map(r => r.total), rows.length * fee, fee).forEach((cents, i) => { rows[i].pay = cents; });
+  }
 
   if (!rows.length || !feed.players.size) return { rows, best: null };
   // The perfect card: the top scorer in each group, whether or not anyone picked them.
@@ -145,7 +150,43 @@ export function signInProblem(href) {
   const hash = new URLSearchParams(url.hash.slice(1));
   const get = key => url.searchParams.get(key) ?? hash.get(key);
   if (get('error_code') === 'otp_expired') return 'That link was already used or has expired. Send a new one and use only the newest email, once.';
+  if (get('error_code') === 'signup_disabled') return "That Google account isn't an admin.";
   if (get('error') || get('error_code')) return 'Sign-in failed. Send a new link.';
   if (url.searchParams.has('code')) return 'That link has to open in the same browser that asked for it. Send a new one from here.';
   return '';
+}
+
+/* ---- Google sign-in: the send permission lasts about an hour ---- */
+const TOKEN_MS = 55 * 60e3;
+
+// The same token seen again (a reload) keeps its first expiry.
+export function keepToken(kept, token, now = Date.now()) {
+  return !token || kept?.token === token ? kept : { token, until: now + TOKEN_MS };
+}
+
+export const liveToken = (kept, now = Date.now()) => kept && now < kept.until ? kept.token : null;
+
+export function previewMessage(body) {
+  if (body?.sent) return 'Preview sent. Check your inbox.';
+  const said = body?.detail ? ` Gmail said: ${body.detail}` : '';
+  if (body?.error === 'google') return `Sign in with Google again, and tick the box that allows sending email.${said}`;
+  if (body?.failed?.length) return `Not sent.${said}`;
+  if (body?.error) return `Not sent: ${body.error}`;
+  return 'The email function did not answer. Check that it is deployed.';
+}
+
+/* ---- New tournament ---- */
+export const lockProblem = (firstTee, now = new Date()) => lockTime(firstTee) > now ? ''
+  : 'That first tee is too soon: picks would already be locked. Choose a later date or time.';
+
+// What the first-tee box starts with: 7:00 AM on the tournament's date, in the admin's own time.
+// A date already past (a replay) becomes ten days from now, so it can still take picks.
+export function defaultTee(startDate, now = new Date()) {
+  let tee = new Date(`${startDate.slice(0, 10)}T07:00`);
+  if (lockProblem(tee, now)) {
+    tee = new Date(now);
+    tee.setDate(tee.getDate() + 10);
+  }
+  const two = n => String(n).padStart(2, '0');
+  return `${tee.getFullYear()}-${two(tee.getMonth() + 1)}-${two(tee.getDate())}T07:00`;
 }

@@ -1,8 +1,8 @@
 import { $, $$, show, client, ask, toast } from './dom.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
-import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem } from './logic.js';
-import { money, nextStep, emptyGroups, groupCards, memberLists, entryRows } from './views.js';
+import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, defaultTee } from './logic.js';
+import { money, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion } from './views.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
 // Read before Supabase touches the address bar.
@@ -26,7 +26,7 @@ async function load() {
     const [members, invitations, entries, golfers] = await Promise.all([
       ask(db.from('members').select('id, name, email').order('name')),
       // Name the columns: the link code column is not readable from a browser.
-      id ? ask(db.from('invitations').select('id, member_id, sent_at').eq('tournament_id', id)) : [],
+      id ? ask(db.from('invitations').select('id, member_id, sent_at, picks_sent_at').eq('tournament_id', id)) : [],
       id ? ask(db.rpc('entry_status', { p_tournament: id })) : [],
       id ? ask(db.from('golfers').select('id, name, group_no, rank').eq('tournament_id', id).order('rank').order('name')) : [],
     ]);
@@ -38,38 +38,85 @@ async function load() {
   }
 }
 
+/* ---- Checklist ---- */
+let steps = null;
+let chosen = { key: '', n: null };
+const openStep = () => (steps.steps[chosen.n - 1]?.available ? chosen.n : steps.current);
+
+function drawSteps() {
+  const open = openStep();
+  for (const s of steps.steps) {
+    const el = $(`[data-step="${s.n}"]`);
+    const isOpen = s.n === open;
+    el.className = `step${isOpen ? ' open' : ''}${s.done ? ' done' : ''}${s.available ? '' : ' wait'}`;
+    const head = el.querySelector('.stephead');
+    head.setAttribute('aria-expanded', isOpen);
+    head.disabled = !s.available;
+    el.querySelector('.num').textContent = s.done && !isOpen ? '\u2713' : s.n;
+    el.querySelector('.sum').textContent = s.summary;
+    el.querySelector('.act').textContent = s.n === steps.current ? (isOpen ? 'You are here' : 'Next')
+      : isOpen || !s.available ? '' : s.done ? 'Change' : 'Open';
+  }
+  // The result of a send shows inside whichever step is open.
+  $(`[data-step="${open}"] .stepbody`).append($('#mailbar'));
+}
+
+function goTo(n) {
+  chosen.n = n;
+  drawSteps();
+  drawEmailButtons();
+}
+$$('.stephead').forEach((head, i) => head.addEventListener('click', () => goTo(i + 1)));
+
 function render() {
   const t = state.tournament;
   const now = stage();
-  const locked = now === 'locked' || now === 'closed';
-  $('#evTitle').textContent = t ? t.name : 'No tournament yet';
+  const locked = now === 'locked';
+  // A closed pool is finished: the page goes back to a clean start.
+  const active = !!t && now !== 'closed';
+  $('#evTitle').textContent = active ? t.name : 'No pool running';
   $('#kInv').textContent = state.invitations.length;
   $('#kEnt').textContent = state.entries.length;
   $('#kPot').textContent = money(state.entries.length * (t?.entry_fee_cents ?? 0));
   $('#kLock').textContent = t ? when(t.locks_at) : 'not set';
 
-  const at = { none: 0, setup: 0, open: 1, locked: 2, closed: 3 }[now];
-  $$('#track li').forEach((li, i) => { li.className = i < at ? 'done' : i === at ? 'now' : ''; });
-
-  show($('#next'), !!t);
-  show($('#pool'), !!t);
-  show($('#newEvent'), !t || locked);
+  for (const id of ['#meta', '#pool']) show($(id), active);
+  show($('#newEvent'), !active);
   show($('#boardLink'), locked);
-  if (!t) return;
+  show($('#cancelBtn'), now === 'setup' || now === 'open');
+  show($('#lastPool'), !!t && !active);
+  if (t && !active) {
+    $('#lastName').textContent = t.name;
+    $('#lastHref').href = `board.html#t=${encodeURIComponent(t.id)}`;
+  }
+  if (!active) {
+    $('#sendNote').textContent = '';
+    $('#previewNote').textContent = '';
+    return;
+  }
 
-  const step = nextStep(now, { invited: state.invitations.length, empty: emptyGroups(state.golfers) });
-  $('#nextHelp').textContent = step.help;
-  Object.assign($('#nextBtn'), { textContent: step.label, disabled: step.disabled });
-  $('#nextBtn').dataset.action = step.action;
+  const pastLock = now === 'setup' && new Date(t.locks_at) <= new Date();
+  const list = stepList({ stage: now, golfers: state.golfers, invitations: state.invitations, entries: state.entries, pastLock });
+  // A step the admin opened by hand stays open until the pool moves to another stage.
+  const key = `${t.id}:${now}`;
+  if (chosen.key !== key) {
+    chosen = { key, n: null };
+    $('#sendNote').textContent = '';
+  }
+  steps = list;
+  drawSteps();
+  $('#openHelp').textContent = list.openHelp;
+  $('#openBtn').disabled = !list.canOpen;
   $('#boardHref').href = `board.html#t=${encodeURIComponent(t.id)}`;
 
-  const lists = memberLists(state.members, state.invitations, locked);
+  const lists = memberLists(state.members, state.invitations, locked, now === 'open');
   $('#memberList').innerHTML = lists.others;
   $('#inviteList').innerHTML = lists.invited;
   $('#addAll').disabled = locked || state.invitations.length === state.members.length;
   $('#entryBody').innerHTML = entryRows(state.members, state.invitations, state.entries, now);
   $('#groups').innerHTML = state.golfers.length ? groupCards(state.golfers) : '';
   show($('#oddsCard'), !locked);
+  drawEmailButtons();
   checkEmails();
 }
 
@@ -83,6 +130,7 @@ async function loadCalendar() {
     select.replaceChildren(new Option('Choose a tournament', ''), ...events.map(e => {
       const option = new Option(`${e.label} (${new Date(e.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`, e.id);
       option.dataset.name = e.label;
+      option.dataset.start = e.startDate;
       return option;
     }));
   } catch (error) {
@@ -91,12 +139,18 @@ async function loadCalendar() {
   }
 }
 
+$('#evPick').addEventListener('change', () => {
+  const start = $('#evPick').selectedOptions[0]?.dataset.start;
+  if (start) $('#firstTee').value = defaultTee(start);
+});
+
 $('#newEvent').addEventListener('submit', event => {
   event.preventDefault();
   const picked = $('#evPick').selectedOptions[0];
   const firstTee = new Date($('#firstTee').value);
   if (!picked?.value || Number.isNaN(firstTee.getTime())) return toast('Choose a tournament and the first tee time.');
-  if (state.tournament && !confirm(`Start a new pool for ${picked.dataset.name}? The current one stays on its leaderboard.`)) return;
+  const tooSoon = lockProblem(firstTee);
+  if (tooSoon) return toast(tooSoon);
   run(() => ask(db.from('tournaments').insert({
     name: picked.dataset.name,
     feed_event_id: picked.value,
@@ -105,16 +159,25 @@ $('#newEvent').addEventListener('submit', event => {
   })));
 });
 
-$('#nextBtn').addEventListener('click', () => {
+function closePool() {
   const { id, name } = state.tournament;
-  const action = $('#nextBtn').dataset.action;
-  if (action === 'open' && confirm(`Open picks for ${name}?`)) {
-    run(() => ask(db.from('tournaments').update({ status: 'open' }).eq('id', id)));
+  if (confirm(closingQuestion({ name, stage: stage(), invitations: state.invitations, entries: state.entries }))) {
+    run(() => ask(db.from('tournaments').update({ status: 'closed' }).eq('id', id)));
   }
-  if (action === 'lock' && confirm('Lock picks now? Nobody can change or add picks afterwards. This cannot be undone.')) {
+}
+$('#cancelBtn').addEventListener('click', closePool);
+
+$('#openBtn').addEventListener('click', () => {
+  const { id, name } = state.tournament;
+  if (confirm(`Open picks for ${name}?`)) run(() => ask(db.from('tournaments').update({ status: 'open' }).eq('id', id)));
+});
+$('#lockBtn').addEventListener('click', () => {
+  const { id } = state.tournament;
+  if (confirm('Lock picks now? Nobody can change or add picks afterwards. This cannot be undone.')) {
     run(() => ask(db.from('tournaments').update({ status: 'locked', locks_at: new Date().toISOString() }).eq('id', id)));
   }
 });
+$('#endBtn').addEventListener('click', closePool);
 
 /* ---- Members and invitations ---- */
 const invite = memberIds => ask(db.from('invitations')
@@ -153,7 +216,9 @@ $('#addAll').addEventListener('click', () => {
 $('.lists').addEventListener('click', event => {
   const button = event.target.closest('button.mv');
   if (!button) return;
-  const { invite: add, uninvite, del } = button.dataset;
+  const { invite: add, uninvite, del, resend } = button.dataset;
+  if (add || resend) chosen.n = 2;
+  if (resend) email('resend', { invitationId: resend });
   if (add) run(() => invite([add]));
   if (uninvite) {
     const entered = state.entries.some(e => e.invitation_id === uninvite);
@@ -194,7 +259,63 @@ $$('[role="tab"]').forEach(tab => tab.addEventListener('click', () => {
   $$('[data-panel]').forEach(p => p.classList.toggle('on', p.dataset.panel === tab.dataset.tab));
 }));
 
+/* ---- Email ---- */
+const GOOGLE = 'google-send';
+const kept = () => JSON.parse(sessionStorage.getItem(GOOGLE));
+let sending = false;
+
+function drawEmailButtons() {
+  const { invites, picks } = emailButtons(stage(), state.invitations, state.entries);
+  Object.assign($('#invitesBtn'), { textContent: invites.label, disabled: sending || invites.disabled });
+  Object.assign($('#picksBtn'), { textContent: picks.label, disabled: sending || picks.disabled });
+  $('#previewBtn').disabled = sending;
+  const wanted = [4, 6].includes(steps && openStep()) || $('#sendNote').textContent || $('#previewNote').textContent;
+  show($('#googleAgain'), !liveToken(kept()) && !!wanted);
+}
+
+async function email(action, more = {}) {
+  if (sending) return;
+  const note = $(action === 'preview' ? '#previewNote' : '#sendNote');
+  const googleToken = liveToken(kept());
+  if (!googleToken) { note.textContent = sendSummary({ error: 'google' }); drawEmailButtons(); return; }
+  sending = true;
+  drawEmailButtons();
+  note.textContent = 'Sending...';
+  const { data, error } = await db.functions.invoke('send-email', {
+    body: { action, googleToken, tournamentId: state.tournament.id, ...more },
+  });
+  const body = data ?? await error?.context?.json?.().catch(() => null);
+  if (error) console.warn(error.message, body);
+  note.textContent = action === 'preview' ? previewMessage(body) : sendSummary(body);
+  // Gmail refused this token: expire it in place, so a reload can't bring it back as new.
+  if (body?.error === 'google') sessionStorage.setItem(GOOGLE, JSON.stringify({ token: googleToken, until: 0 }));
+  sending = false;
+  await load();
+}
+
+$('#invitesBtn').addEventListener('click', () => {
+  const count = state.invitations.filter(i => !i.sent_at).length;
+  if (confirm(`Email invitations to ${count} people from your Gmail?`)) email('invites');
+});
+$('#picksBtn').addEventListener('click', () => {
+  if (confirm("Email everyone's picks to the entrants from your Gmail?")) email('picks');
+});
+$('#previewBtn').addEventListener('click', () => email('preview'));
+
 /* ---- Sign-in ---- */
+async function signInWithGoogle(note) {
+  const { error } = await db.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      scopes: 'https://www.googleapis.com/auth/gmail.send',
+      redirectTo: `${location.origin}${location.pathname}`,
+    },
+  });
+  if (error) note.textContent = 'Google sign-in is not set up yet.';
+}
+$('#googleBtn').addEventListener('click', () => signInWithGoogle($('#gateNote')));
+$('#googleAgainBtn').addEventListener('click', () => signInWithGoogle($('#sendNote')));
+
 $('#gateEmail').addEventListener('input', () => { $('#gateBtn').disabled = !isEmail($('#gateEmail').value); });
 
 $('#gate').addEventListener('submit', async event => {
@@ -206,10 +327,10 @@ $('#gate').addEventListener('submit', async event => {
   });
   if (error) console.warn(error.message);
   // The same words for every address, so the page never reveals which one is the admin.
-  $('#gateNote').textContent = 'If that address is the admin, a sign-in link is on its way. Open it in this browser. Nothing after a few minutes? Wait an hour and try again.';
+  $('#gateNote').textContent = 'If that address is an admin, a sign-in link is on its way. Open it in this browser. Nothing after a few minutes? Wait an hour and try again.';
 });
 
-$('#signOut').addEventListener('click', async () => { await db.auth.signOut(); location.reload(); });
+$('#signOut').addEventListener('click', async () => { sessionStorage.removeItem(GOOGLE); await db.auth.signOut(); location.reload(); });
 
 let entered = false;
 async function enter(session) {
@@ -230,11 +351,16 @@ async function enter(session) {
   const admin = await ask(db.rpc('is_admin')).catch(() => false);
   if (!admin) {
     await db.auth.signOut();
-    $('#gateNote').textContent = 'That account is not the pool admin.';
+    $('#gateNote').textContent = "That account isn't an admin.";
     return;
   }
   show($('#app'), true);
   await Promise.all([loadCalendar(), load()]);
 }
 // Supabase warns against calling it again from inside this callback, so step out first.
-db.auth.onAuthStateChange((_event, session) => setTimeout(() => enter(session), 0));
+db.auth.onAuthStateChange((_event, session) => {
+  // First thing: Google's token is only on the session right after sign-in, and a refresh drops it.
+  const google = keepToken(kept(), session?.provider_token);
+  if (google) sessionStorage.setItem(GOOGLE, JSON.stringify(google));
+  setTimeout(() => enter(session), 0);
+});

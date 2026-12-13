@@ -13,26 +13,67 @@ export function normalizeName(name) {
 }
 
 /* ---- Odds: one golfer per line, "Name +400" or "Name 30/1" ---- */
-export function parseOdds(text) {
-  const golfers = [], skipped = [], seen = new Set();
-  for (const line of text.split('\n').map(l => l.trim()).filter(Boolean)) {
-    const m = line.match(/^(.*?)[\s,]+([+-]?\d+(?:\/\d+)?)$/);
-    if (!m) { skipped.push(line); continue; }
-    const [, raw, odds] = m;
-    let p;
-    if (odds.includes('/')) {
-      const [a, b] = odds.split('/').map(Number);
-      p = b / (a + b);
-    } else {
-      const n = Number(odds);
-      p = n < 0 ? -n / (-n + 100) : 100 / (n + 100);
+// A list copied from Oddschecker puts each golfer over three lines: name, "See All Odds (n)", price.
+const MARKER = /^see all odds \(\d+\)$/i;
+function unstack(lines) {
+  if (!lines.some(l => MARKER.test(l))) return lines;
+  return lines.flatMap((line, i) => MARKER.test(line)
+    ? [`${lines[i - 1] ?? ''} ${/^ev(s|ens)$/i.test(lines[i + 1]) ? '1/1' : lines[i + 1] ?? ''}`]
+    : []);
+}
+
+// The same list on a wide screen is a table: name, then one price per bookmaker on its own line.
+const PRICE = /^(\d+\s?\/\s?\d+|[+-]\d+|evs|evens|sp)$/i;
+
+// The chance of winning that a price stands for.
+function chance(odds) {
+  if (/^ev(s|ens)$/i.test(odds)) return 0.5;
+  if (odds.includes('/')) {
+    const [a, b] = odds.split('/').map(Number);
+    return b / (a + b);
+  }
+  const n = Number(odds);
+  return n < 0 ? -n / (-n + 100) : 100 / (n + 100);
+}
+
+const median = sorted => (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
+
+// The middle price, so one odd bookmaker or exchange column can't move a golfer's group.
+function readTable(lines) {
+  if (!lines.some((l, i) => PRICE.test(l) && PRICE.test(lines[i + 1] ?? ''))) return null;
+  const golfers = [], skipped = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (PRICE.test(lines[i]) || !PRICE.test(lines[i + 1] ?? '')) continue;
+    const name = lines[i], chances = [];
+    while (PRICE.test(lines[i + 1] ?? '')) {
+      const price = lines[++i];
+      if (!/^sp$/i.test(price)) chances.push(chance(price));
     }
-    const name = raw.trim(), key = normalizeName(name);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    golfers.push({ name, p });
+    if (chances.length) golfers.push({ name, p: median(chances.sort((a, b) => a - b)) });
+    else skipped.push(name);
   }
   return { golfers, skipped };
+}
+
+function readLines(lines) {
+  const golfers = [], skipped = [];
+  for (const line of lines) {
+    const m = line.match(/^(.*?)[\s,]+([+-]?\d+(?:\/\d+)?)$/);
+    if (m) golfers.push({ name: m[1].trim(), p: chance(m[2]) });
+    else skipped.push(line.replace(/ SP$/i, ''));
+  }
+  return { golfers, skipped };
+}
+
+export function parseOdds(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  const { golfers, skipped } = readTable(lines) ?? readLines(unstack(lines));
+  const seen = new Set();
+  const once = golfers.filter(g => {
+    const key = normalizeName(g.name);
+    return !seen.has(key) && seen.add(key);
+  });
+  return { golfers: once, skipped };
 }
 
 /* ---- Groups ---- */
@@ -96,17 +137,21 @@ export function scoreGolfer({ rank, place, tied = 1, cut = false, fieldSize, mis
 }
 
 /* ---- Payouts ---- */
-const SHARES = [35, 25, 15, 10, 6, 4, 3, 2];
+// Places 1-7 share what is left after last place gets half the entry fee back.
+const SHARES = [37, 25, 15, 10, 6, 4, 3];
 
 // totals: one number per entrant. Returns cents per entrant, in the same order.
-export function payouts(totals, potCents) {
+export function payouts(totals, potCents, feeCents) {
   const order = totals.map((total, i) => ({ total, i })).sort((a, b) => b.total - a.total);
   const paid = Array(totals.length).fill(0);
+  const last = Math.round(feeCents / 2);
+  // What each finishing position is worth, before ties are split.
+  const worth = order.map((_, place) =>
+    place === order.length - 1 ? last : (potCents - last) * (SHARES[place] ?? 0) / 100);
   for (let start = 0; start < order.length;) {
     let end = start;
     while (end < order.length && order[end].total === order[start].total) end++;
-    const percent = SHARES.slice(start, end).reduce((a, b) => a + b, 0);
-    const pool = Math.round(potCents * percent / 100);
+    const pool = Math.round(worth.slice(start, end).reduce((a, b) => a + b, 0));
     const tied = end - start;
     for (let k = 0; k < tied; k++) {
       paid[order[start + k].i] = Math.floor(pool / tied) + (k < pool % tied ? 1 : 0);
@@ -114,7 +159,7 @@ export function payouts(totals, potCents) {
     start = end;
   }
   // Rounding across places must still add up to the whole pot.
-  if (totals.length >= SHARES.length) paid[order[0].i] += potCents - paid.reduce((a, b) => a + b, 0);
+  if (totals.length > SHARES.length) paid[order[0].i] += potCents - paid.reduce((a, b) => a + b, 0);
   return paid;
 }
 
