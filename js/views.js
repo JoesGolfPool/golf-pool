@@ -190,3 +190,6 @@ export function boardTable({ rows, best }) {
     best ? row('best', 'Best picks', best.lines, best.total) : ''}${
     rows.map(r => row(r.pos === 1 ? 'lead' : '', r.name, r.lines, r.total, r.pay)).join('')}</tbody></table></div>`;
 }
+
+// The Phone tab is the tap-to-open list; the Desktop tab is the wide table.
+export const boardFor = (view, board, isOpen) => view === 'phone' ? boardList(board, isOpen) : boardTable(board);

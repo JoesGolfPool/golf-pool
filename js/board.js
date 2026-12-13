@@ -1,7 +1,7 @@
 import { $, $$, show, publicClient, ask } from './dom.js';
 import { FEED } from './config.js';
 import { readFeed, buildBoard, eventDay, boardView, roundsPlayed, onReturn } from './logic.js';
-import { money, boardList, boardTable, pickIdFrom } from './views.js';
+import { money, pickIdFrom, boardFor } from './views.js';
 
 const db = publicClient();
 const id = pickIdFrom(location.hash, 't');
@@ -32,7 +32,9 @@ function draw() {
   $('#liveLine').textContent = day < played ? `Standings after round ${day}.` : line;
   board = pool.entrants.length ? buildBoard(pool, lastEvent ? readFeed(lastEvent, day) : NO_SCORES) : null;
   if (!board) return;
-  $('#boardList').innerHTML = view === 'phone' ? boardTable(board) : boardList(board, key => open.has(key));
+  // The table needs the full page width; the list reads better narrow.
+  $('.frame').classList.toggle('wide', view !== 'desktop');
+  $('#boardList').innerHTML = boardFor(view, board, key => open.has(key));
   filter();
 }
 
