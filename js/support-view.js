@@ -60,6 +60,8 @@ export function backlogRows(items, showFinished) {
   }).join('') || '<li class="note">Nothing in the backlog.</li>';
 }
 
+export const hasBacklog = section => section === 'bugs' || section === 'ideas';
+
 export function counts(errors, items) {
   const alerts = openErrors(errors).length;
   const bugs = items.filter(i => i.kind === 'bug' && !i.done_at).length;

@@ -3,7 +3,7 @@
 import { $, $$, show, ask, toast } from './dom.js';
 import { findEvent, tourFeed } from './logic.js';
 import { FEED } from './config.js';
-import { healthRows, healthList, errorRows, backlogRows, counts } from './support-view.js';
+import { healthRows, healthList, errorRows, backlogRows, hasBacklog, counts } from './support-view.js';
 
 export function initSupport({ db, call, getTournament }) {
   let errors = [], items = [], section = null, ready = false;
@@ -21,6 +21,7 @@ export function initSupport({ db, call, getTournament }) {
     section = name;
     $$('[data-sub]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sub === name));
     $$('[data-section]').forEach(s => show(s, s.dataset.section === name));
+    show($('#backlogBlock'), hasBacklog(name));
   }
 
   async function refresh() {
