@@ -58,6 +58,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .btn.ghost:hover{background:var(--ok-soft)}
 .btn.gold{background:var(--gold);color:var(--on-primary)}
 .btn.gold:hover{background:#E0B40A}
+.btn.danger{background:var(--flag);color:var(--on-primary)}
+.btn.danger:hover{background:#F25555}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .note{font-size:13px;color:var(--mute);margin-top:8px}
 table{width:100%;border-collapse:collapse}
