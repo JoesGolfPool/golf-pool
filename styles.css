@@ -315,3 +315,7 @@ ul.entries pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin
 .check-row b{min-width:64px}
 .check-row.good b{color:var(--green)}
 .check-row.bad b{color:#f87171}
+ul.entries .entry .row{flex-wrap:wrap;margin-top:8px}
+ul.entries .btn:disabled{opacity:.4;cursor:default}
+.build-note{white-space:pre-line}
+ul.entries textarea{width:100%}

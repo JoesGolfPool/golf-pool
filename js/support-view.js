@@ -49,14 +49,58 @@ export function errorRows(errors) {
 /* ---- Bugs and enhancements ---- */
 const KINDS = { bug: { label: 'Bug', finish: 'fixed' }, idea: { label: 'Enhancement', finish: 'done' } };
 
-// Bugs and enhancements in one list, bugs first.
-export function backlogRows(items, showFinished) {
+const RUNNING = ['building', 'deploying'];
+// The function lets a run be started again after this long (handler.js).
+const STALE_MS = 30 * 60_000;
+const stale = (i, now) => RUNNING.includes(i.build_state) && now - new Date(i.build_at) >= STALE_MS;
+export const busy = (items, now = new Date()) => items.some(i => RUNNING.includes(i.build_state) && !stale(i, now));
+
+const button = (name, value, text, { disabled = false, main = false } = {}) =>
+  `<button type="button" class="btn mini${main ? '' : ' ghost'}" data-${name}="${value}"${disabled ? ' disabled' : ''}>${text}</button>`;
+const note = text => (text ? `<p class="note build-note">${esc(text)}</p>` : '');
+
+function progress(i, state) {
+  if (state === 'building') return note(`Building since ${when(i.build_at)}.`);
+  if (state === 'deploying') return note('Deploying.');
+  if (state === 'failed') return note(i.build_state === 'failed' ? i.build_note : 'No answer after 30 minutes.');
+  if (state === 'no_fix') return note(i.build_note);
+  if (state !== 'ready' && state !== 'step') return '';
+  const flags = [i.build_untested && 'Not covered by a test.', i.build_weakened && 'Changes existing test assertions.'].filter(Boolean);
+  const changes = `${note(i.build_note)}
+    ${flags.map(f => `<p class="note"><strong>${f}</strong></p>`).join('')}
+    <p class="note">${(i.build_files ?? []).map(esc).join('<br>')}</p>
+    ${i.build_diff ? `<details><summary>Show the changes</summary><pre>${esc(i.build_diff)}</pre></details>` : ''}`;
+  if (state === 'ready') return changes;
+  const steps = i.build_steps ?? [];
+  const lead = steps.some(f => f.path.endsWith('.sql')) ? 'Run this SQL first' : 'Paste these function files first';
+  return `${changes}<p><strong>${lead}</strong></p>${steps.map((f, n) =>
+    `<div class="row"><span class="note">${esc(f.path)}</span>${button('copy', `${i.id}:${n}`, 'Copy')}</div>`).join('')}
+    <div class="row">${button('step', i.id, 'I did it')}</div>`;
+}
+
+function actions(i, state) {
+  if (i.done_at) return '';
+  const running = state === 'building' || state === 'deploying';
+  const label = state === 'ready' || state === 'step' ? 'Build again' : i.kind === 'bug' ? 'Verify and Build' : 'Build';
+  return button('build', i.id, label, { disabled: running, main: !running && state !== 'ready' })
+    + button('deploy', i.id, 'Deploy', { disabled: state !== 'ready', main: state === 'ready' });
+}
+
+// Bugs and enhancements in one list, bugs first. "editing" is the item whose notes are open.
+export function backlogRows(items, showFinished, now = new Date(), editing = null) {
   return items.filter(i => showFinished || !i.done_at).sort((a, b) => (a.kind !== 'bug') - (b.kind !== 'bug')).map(i => {
     const { label, finish } = KINDS[i.kind];
+    const state = stale(i, now) ? 'failed' : i.build_state;
+    const notes = editing === i.id
+      ? `<textarea rows="4" data-text="${i.id}" aria-label="Notes">${esc(i.notes)}</textarea><div class="row">${button('save', i.id, 'Save notes', { main: true })}</div>`
+      : i.notes ? `<p class="note">${esc(i.notes)}</p>` : '';
+    const ended = i.done_at ? ` <span class="note">(${state === 'deployed' ? 'Deployed' : finish})</span>` : '';
     return `<li class="entry">
-    <p><span class="tag">${label}</span> <strong>${esc(i.title)}</strong>${i.done_at ? ` <span class="note">(${finish})</span>` : ''}</p>
-    ${i.notes ? `<p class="note">${esc(i.notes)}</p>` : ''}
-    <div class="row"><button type="button" class="btn ghost mini" data-toggle="${i.id}">${i.done_at ? 'Reopen' : `Mark ${finish}`}</button></div></li>`;
+    <p><span class="tag">${label}</span> <strong>${esc(i.title)}</strong>${ended}</p>
+    ${notes}
+    ${i.done_at ? '' : progress(i, state)}
+    <div class="row">${actions(i, state)}</div>
+    <div class="row">${i.done_at ? '' : button('notes', i.id, 'Edit notes')}${button('toggle', i.id, i.done_at ? 'Reopen' : `Mark ${finish}`)}</div></li>`;
   }).join('') || '<li class="note">Nothing in the backlog.</li>';
 }
 

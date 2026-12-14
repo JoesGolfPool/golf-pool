@@ -3,10 +3,10 @@
 import { $, $$, show, ask, toast } from './dom.js';
 import { findEvent, tourFeed } from './logic.js';
 import { FEED } from './config.js';
-import { healthRows, healthList, errorRows, backlogRows, hasBacklog, counts } from './support-view.js';
+import { healthRows, healthList, errorRows, backlogRows, hasBacklog, busy, counts } from './support-view.js';
 
 export function initSupport({ db, call, getTournament }) {
-  let errors = [], items = [], section = null, ready = false;
+  let errors = [], items = [], section = null, ready = false, editing = null;
 
   function draw() {
     const n = counts(errors, items);
@@ -14,7 +14,7 @@ export function initSupport({ db, call, getTournament }) {
     $('#alertCount').textContent = n.alerts || '';
     $('#bugCount').textContent = n.bugs || '';
     $('#errorList').innerHTML = errorRows(errors);
-    $('#backlog').innerHTML = backlogRows(items, $('#backlogDone').checked);
+    $('#backlog').innerHTML = backlogRows(items, $('#backlogDone').checked, new Date(), editing);
   }
 
   function open(name) {
@@ -87,12 +87,49 @@ export function initSupport({ db, call, getTournament }) {
   $$('[data-sub]').forEach(b => b.addEventListener('click', () => open(b.dataset.sub)));
   $('#healthAgain').addEventListener('click', check);
   $('#backlogDone').addEventListener('change', draw);
-  $('#backlog').addEventListener('click', event => {
-    const id = event.target.dataset.toggle;
-    if (!id) return;
-    const done = items.find(i => String(i.id) === id).done_at;
-    save(db.from('support_items').update({ done_at: done ? null : new Date().toISOString() }).eq('id', id));
+  // The squash function starts the work on GitHub; the row is read again to see how it went.
+  async function squash(action, id) {
+    const { error } = await db.functions.invoke('squash', { body: { action, id } });
+    if (error) {
+      const said = await error.context?.json?.().then(b => b.error, () => null);
+      console.warn(error.message);
+      toast(said ? `Not done: ${said}.` : 'Not done. Try again.');
+    }
+    await refresh();
+  }
+
+  const inPlay = () => {
+    const t = getTournament();
+    return !!t && t.status !== 'closed' && new Date(t.first_tee) <= new Date();
+  };
+
+  $('#backlog').addEventListener('click', async event => {
+    const { build, deploy, step, copy, notes, save: saved, toggle } = event.target.closest('button')?.dataset ?? {};
+    const find = id => items.find(i => String(i.id) === id);
+    if (build) return squash('build', find(build).id);
+    if (deploy) {
+      const warning = inPlay() ? 'A tournament is in play. ' : '';
+      if (confirm(`${warning}Deploy this to the live site?`)) await squash('deploy', find(deploy).id);
+      return;
+    }
+    if (step && confirm('Have you run the SQL and pasted the function files?')) return squash('stepDone', find(step).id);
+    if (copy) {
+      const [id, n] = copy.split(':');
+      return navigator.clipboard.writeText(find(id).build_steps[n].text).then(() => toast('Copied.'), () => toast('Could not copy.'));
+    }
+    if (notes) { editing = find(notes).id; return draw(); }
+    if (saved) {
+      const text = $(`#backlog [data-text="${saved}"]`).value.trim();
+      editing = null;
+      return save(db.from('support_items').update({ notes: text }).eq('id', saved));
+    }
+    if (toggle) return save(db.from('support_items').update({ done_at: find(toggle).done_at ? null : new Date().toISOString() }).eq('id', toggle));
   });
+
+  // While a build or deploy runs, look again now and then, but not over notes being typed.
+  setInterval(() => {
+    if (editing === null && $('[data-panel="support"]').offsetParent && busy(items)) refresh();
+  }, 20_000);
 
   $('#errorList').addEventListener('click', event => {
     const { bug, dismiss } = event.target.dataset;
