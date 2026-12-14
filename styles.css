@@ -330,8 +330,8 @@ ul.entries textarea,.backlog textarea{width:100%}
 .backlog .next{text-align:right}
 .backlog .next .btn{display:inline-block;margin:0}
 .rowtoggle{background:none;border:0;padding:0;min-height:44px;color:var(--ink);text-align:left;cursor:pointer}
-.rowtoggle::before{content:"\25B8";display:inline-block;width:1.2em;color:var(--mute)}
-.rowtoggle[aria-expanded=true]::before{content:"\25BE"}
+.rowtoggle::before{content:"+";display:inline-block;width:1.4em;color:var(--green);font-size:20px;font-weight:700;line-height:1}
+.rowtoggle[aria-expanded=true]::before{content:"\2212"}
 .backlog tr.more td{background:var(--raised)}
 .backlog .more p{margin:0 0 6px}
 .backlog .more .row{margin-top:8px}
