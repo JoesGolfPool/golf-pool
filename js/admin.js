@@ -1,8 +1,10 @@
 import { $, $$, show, client, ask, toast } from './dom.js';
+import { report, unexplained } from './report.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
 import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally, TOURS, eventKey, tourOf, tourFeed, upcomingEvents, defaultZone, suggestedTee } from './logic.js';
 import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pickRows, autoStatusText } from './views.js';
+import { initSupport } from './support.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
 // Read before Supabase touches the address bar.
@@ -15,7 +17,7 @@ const when = t => new Date(t).toLocaleString('en-US', { weekday: 'short', month:
 // Run a change, say what went wrong in plain words, and always redraw from the database.
 async function run(change, failure) {
   try { await change(); }
-  catch (error) { console.error(error); toast(failure?.(error) ?? friendlyError(error)); }
+  catch (error) { console.error(error); const said = failure?.(error) ?? friendlyError(error); if (unexplained(said)) report(error); toast(said); }
   await load();
 }
 
@@ -36,9 +38,11 @@ async function load() {
     Object.assign(state, { tournament, members, invitations, entries, golfers, changes, season, results: null, board: null, warnings: [] });
     render();
     loadAuto();
+    support.refresh();
     if (stage() === 'locked') await loadResults(id);
   } catch (error) {
     console.error(error);
+    if (unexplained(friendlyError(error))) report(error);
     toast(friendlyError(error));
   }
 }
@@ -59,6 +63,7 @@ async function loadResults(id) {
     else if (state.warnings.length) help = `Check before sending: ${state.warnings.join(' ')}`;
   } catch (error) {
     console.error(error);
+    report(error);
     help = 'Scores are not available right now. Reload this page to try again.';
   }
   $('#resultsHelp').textContent = help;
@@ -73,6 +78,7 @@ async function saveFinal() {
     state.tournament.final_results = state.board;
   } catch (error) {
     console.error(error);
+    report(error);
     toast('The final standings were not saved. Run the newest database script.');
   }
 }
@@ -221,6 +227,7 @@ async function loadCalendar() {
     }));
   } catch (error) {
     console.error(error);
+    report(error);
     if (asked === calendarAsked) select.replaceChildren(new Option('ESPN did not answer. Reload to try again.', ''));
   }
 }
@@ -397,6 +404,7 @@ async function saveWelcome() {
     $('#welcomeNote').textContent = 'Saved.';
   } catch (error) {
     console.error(error);
+    report(error);
     $('#welcomeNote').textContent = 'Not saved. Try again.';
     throw error;
   }
@@ -419,6 +427,7 @@ async function openEditor(invitationId) {
     $('#editForm').scrollIntoView({ block: 'nearest' });
   } catch (error) {
     console.error(error);
+    if (unexplained(friendlyError(error))) report(error);
     toast(friendlyError(error));
     await load();
   }
@@ -442,11 +451,14 @@ $('#editForm').addEventListener('submit', async event => {
     await email('edited', { changeId });
   } catch (error) {
     console.error(error);
+    if (unexplained(friendlyError(error))) report(error);
     toast(friendlyError(error));
     await load();
   }
   $('#editSave').disabled = false;
 });
+
+const support = initSupport({ db, call: body => callFunction(body), getTournament: () => state.tournament });
 
 /* ---- Automatic emails ---- */
 const CONNECT = 'pool.connect';
@@ -497,6 +509,7 @@ async function connect(refreshToken) {
     toast('Automatic sending allowed.');
   } catch (error) {
     console.error(error);
+    report(error);
     toast(`Not connected: ${error.message}`);
   }
   // A fresh session no longer carries Google's permission, so the browser stops holding it.

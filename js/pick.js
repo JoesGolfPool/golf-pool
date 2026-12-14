@@ -1,4 +1,5 @@
 import { $, $$, show, publicClient, ask, toast } from './dom.js';
+import { report, unexplained } from './report.js';
 import { friendlyError } from './logic.js';
 import { money, pickRows, pickIdFrom, pickNotes, savedLine } from './views.js';
 
@@ -25,7 +26,7 @@ async function load() {
   if (token === 'sample') return message('This is a preview link', 'The links in preview emails go nowhere. A real invitation opens your own pick form.');
   let page;
   try { page = await ask(db.rpc('pick_page', { p_token: token })); }
-  catch (error) { console.error(error); return message('Could not load', 'Check your connection and reload.'); }
+  catch (error) { console.error(error); report(error); return message('Could not load', 'Check your connection and reload.'); }
   if (!page) return message('That link isn’t valid', 'Use the link in your invitation.');
   if (!page.open) {
     if (new Date(page.locks_at) > new Date()) return message('Picks are not open yet', 'The pool admin has not opened this one.');
@@ -60,6 +61,7 @@ $('#form').addEventListener('submit', async event => {
     $('#submitBtn').disabled = false;
   } catch (error) {
     console.error(error);
+    if (unexplained(friendlyError(error))) report(error);
     toast(friendlyError(error));
     await load();
   }

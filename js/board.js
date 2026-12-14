@@ -1,4 +1,5 @@
 import { $, $$, show, publicClient, ask } from './dom.js';
+import { report } from './report.js';
 import { FEED } from './config.js';
 import { readFeed, buildBoard, findEvent, boardView, roundsPlayed, onReturn, isPoolId, tourFeed } from './logic.js';
 import { money, pickIdFrom, boardFor } from './views.js';
@@ -59,7 +60,7 @@ async function load() {
   if (!isPoolId(id)) return message('No pool chosen', 'Open the leaderboard link you were sent.');
   let found;
   try { found = await ask(db.rpc('leaderboard', { p_tournament: id })); }
-  catch (error) { console.error(error); return message('Could not load', 'Check your connection and reload.'); }
+  catch (error) { console.error(error); report(error); return message('Could not load', 'Check your connection and reload.'); }
   if (!found) return message('Nothing to show yet', 'The leaderboard appears when picks lock.');
   pool = found;
 
@@ -71,7 +72,7 @@ async function load() {
       const at = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
       line = { pre: 'Play has not started.', post: 'Final.' }[event.status.type.state] ?? `Live, updated ${at}.`;
     }
-  } catch (error) { console.error(error); }
+  } catch (error) { console.error(error); report(error); }
   if (pool.final) line = 'Final.';
 
   show($('#message'), false);

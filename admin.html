@@ -46,6 +46,7 @@
       <button role="tab" data-tab="setup" aria-selected="true">Steps</button>
       <button role="tab" data-tab="entries" aria-selected="false">Entries</button>
       <button role="tab" data-tab="season" aria-selected="false">Season</button>
+      <button role="tab" data-tab="support" aria-selected="false">Support<span id="supportCount"></span></button>
     </div>
 
     <div class="panel on" data-panel="setup">
@@ -209,10 +210,49 @@
         <table><thead><tr><th>Name</th><th>Entries</th><th>Fees</th><th>Won</th><th>Net</th></tr></thead><tbody id="seasonBody"></tbody></table>
       </div>
     </div>
+    <div class="panel" data-panel="support">
+      <p class="sub hidden" id="supportOff">Support is not set up on the server yet.</p>
+      <div class="subtabs" role="group" aria-label="Support sections">
+        <button type="button" data-sub="monitoring" aria-pressed="false">Monitoring</button>
+        <button type="button" data-sub="alerts" aria-pressed="false">Alerts <b id="alertCount"></b></button>
+        <button type="button" data-sub="bugs" aria-pressed="false">Bugs <b id="bugCount"></b></button>
+        <button type="button" data-sub="ideas" aria-pressed="false">Enhancements</button>
+      </div>
+      <section class="hidden" data-section="monitoring">
+        <ul class="entries" id="healthList"></ul>
+        <div class="row">
+          <button type="button" class="btn ghost mini" id="healthAgain">Run again</button>
+          <a href="https://supabase.com/dashboard/project/ubavejuqverronyxtcrq/functions/send-email/logs" target="_blank" rel="noopener">Supabase logs</a>
+        </div>
+      </section>
+      <section class="hidden" data-section="alerts">
+        <p class="note">Errors from the admin, pick and leaderboard pages, the send function and the timer.</p>
+        <ul class="entries" id="errorList"></ul>
+      </section>
+      <section class="hidden" data-section="bugs">
+        <form id="bugForm" class="card">
+          <label for="bugTitle">Bug</label><input id="bugTitle" maxlength="200" autocomplete="off">
+          <label for="bugNotes">Notes</label><textarea id="bugNotes" rows="3"></textarea>
+          <button class="btn mini">Add bug</button>
+        </form>
+        <label class="check"><input type="checkbox" id="bugDone"> Show fixed</label>
+        <ul class="entries" id="bugList"></ul>
+      </section>
+      <section class="hidden" data-section="ideas">
+        <form id="ideaForm" class="card">
+          <label for="ideaTitle">Enhancement</label><input id="ideaTitle" maxlength="200" autocomplete="off">
+          <label for="ideaNotes">Notes</label><textarea id="ideaNotes" rows="3"></textarea>
+          <button class="btn mini">Add idea</button>
+        </form>
+        <label class="check"><input type="checkbox" id="ideaDone"> Show done</label>
+        <ul class="entries" id="ideaList"></ul>
+      </section>
+    </div>
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="vendor/supabase.js"></script>
+<script type="module" src="js/report.js"></script>
 <script type="module" src="js/admin.js"></script>
 </body>
 </html>

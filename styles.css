@@ -300,3 +300,16 @@ input[readonly]#nm,input[readonly]#em{color:var(--mute)}
 [data-panel=season] .scroll table{min-width:0}
 [data-panel=season] td.num,[data-panel=season] th:not(:first-child){text-align:right}
 [data-panel=season] td.neg{color:var(--flag)}
+
+/* ---- Support tab ---- */
+.subtabs{display:flex;gap:6px;margin:0 0 16px}
+.subtabs button{flex:1 1 auto;min-height:44px;padding:6px 8px;font-size:13px;cursor:pointer;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.subtabs button[aria-pressed="true"]{background:var(--green);color:var(--on-primary);border-color:var(--green)}
+ul.entries{list-style:none;margin:0 0 16px;padding:0}
+ul.entries .entry{border-bottom:1px solid var(--line);padding:12px 0}
+ul.entries .entry p{margin:0 0 6px;overflow-wrap:anywhere;white-space:pre-line}
+ul.entries pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin:6px 0}
+.check-row{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.check-row b{min-width:64px}
+.check-row.good b{color:var(--green)}
+.check-row.bad b{color:#f87171}
