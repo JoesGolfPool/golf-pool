@@ -1,0 +1,33 @@
+name: Site check
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Redeploy even if every file is fine
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+
+concurrency:
+  group: site-check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node .github/site-check.mjs
+        env:
+          SITE_URL: https://joesgolfpool.github.io/golf-pool
+          GITHUB_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
