@@ -316,6 +316,29 @@ ul.entries pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin
 .check-row.good b{color:var(--green)}
 .check-row.bad b{color:#f87171}
 ul.entries .entry .row{flex-wrap:wrap;margin-top:8px}
-ul.entries .btn:disabled{opacity:.4;cursor:default}
+ul.entries .btn:disabled,.backlog .btn:disabled{opacity:.4;cursor:default}
 .build-note{white-space:pre-line}
-ul.entries textarea{width:100%}
+ul.entries textarea,.backlog textarea{width:100%}
+/* The backlog: one line each; a tapped row shows the rest underneath. */
+.backlog{table-layout:fixed}
+.backlog th:nth-child(2){width:24%}
+.backlog th:nth-child(3){width:30%}
+.backlog td,.backlog th{padding:8px 10px;overflow-wrap:anywhere}
+.backlog tr.line{cursor:pointer}
+.backlog .next{text-align:right}
+.backlog .next .btn{display:inline-block;margin:0}
+.rowtoggle{background:none;border:0;padding:0;min-height:44px;color:var(--ink);text-align:left;cursor:pointer}
+.rowtoggle::before{content:"\25B8";display:inline-block;width:1.2em;color:var(--mute)}
+.rowtoggle[aria-expanded=true]::before{content:"\25BE"}
+.backlog tr.more td{background:var(--raised)}
+.backlog .more p{margin:0 0 6px}
+.backlog .more .row{margin-top:8px}
+.backlog .more .btn{display:inline-block;margin:0}
+.backlog pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin:6px 0}
+@media (max-width:760px){
+  .backlog thead{display:none}
+  .backlog,.backlog tbody,.backlog tr,.backlog td{display:block;width:auto}
+  .backlog tr.line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0}
+  .backlog tr.line td{border:0;padding:4px 0}
+  .backlog tr.line td:first-child{width:100%}
+}

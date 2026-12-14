@@ -3,10 +3,10 @@
 import { $, $$, show, ask, toast } from './dom.js';
 import { findEvent, tourFeed } from './logic.js';
 import { FEED } from './config.js';
-import { healthRows, healthList, errorRows, backlogRows, hasBacklog, busy, counts } from './support-view.js';
+import { healthRows, healthList, errorRows, backlogRows, backlogKind, busy, counts } from './support-view.js';
 
 export function initSupport({ db, call, getTournament }) {
-  let errors = [], items = [], section = null, ready = false, editing = null;
+  let errors = [], items = [], section = null, ready = false, editing = null, openRow = null;
 
   function draw() {
     const n = counts(errors, items);
@@ -14,14 +14,19 @@ export function initSupport({ db, call, getTournament }) {
     $('#alertCount').textContent = n.alerts || '';
     $('#bugCount').textContent = n.bugs || '';
     $('#errorList').innerHTML = errorRows(errors);
-    $('#backlog').innerHTML = backlogRows(items, $('#backlogDone').checked, new Date(), editing);
+    const kind = backlogKind(section);
+    if (!kind) return;
+    $('#backlogTitle').textContent = kind === 'bug' ? 'Bug backlog' : 'Enhancement backlog';
+    $('#backlogWhat').textContent = kind === 'bug' ? 'Bug' : 'Enhancement';
+    $('#backlog').innerHTML = backlogRows(items, kind, { showFinished: $('#backlogDone').checked, editing, open: openRow });
   }
 
   function open(name) {
     section = name;
     $$('[data-sub]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sub === name));
     $$('[data-section]').forEach(s => show(s, s.dataset.section === name));
-    show($('#backlogBlock'), hasBacklog(name));
+    show($('#backlogBlock'), !!backlogKind(name));
+    draw();
   }
 
   async function refresh() {
@@ -104,7 +109,7 @@ export function initSupport({ db, call, getTournament }) {
   };
 
   $('#backlog').addEventListener('click', async event => {
-    const { build, deploy, step, copy, notes, save: saved, toggle } = event.target.closest('button')?.dataset ?? {};
+    const { build, deploy, step, copy, notes, save: saved, toggle, row } = event.target.closest('button, tr[data-row]')?.dataset ?? {};
     const find = id => items.find(i => String(i.id) === id);
     if (build) return squash('build', find(build).id);
     if (deploy) {
@@ -116,6 +121,11 @@ export function initSupport({ db, call, getTournament }) {
     if (copy) {
       const [id, n] = copy.split(':');
       return navigator.clipboard.writeText(find(id).build_steps[n].text).then(() => toast('Copied.'), () => toast('Could not copy.'));
+    }
+    if (row) {
+      openRow = openRow === row ? null : row;
+      editing = null;
+      return draw();
     }
     if (notes) { editing = find(notes).id; return draw(); }
     if (saved) {

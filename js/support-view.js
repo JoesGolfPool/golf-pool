@@ -47,7 +47,7 @@ export function errorRows(errors) {
 }
 
 /* ---- Bugs and enhancements ---- */
-const KINDS = { bug: { label: 'Bug', finish: 'fixed' }, idea: { label: 'Enhancement', finish: 'done' } };
+const KINDS = { bug: { label: 'Bug', many: 'bugs', finish: 'fixed' }, idea: { label: 'Enhancement', many: 'enhancements', finish: 'done' } };
 
 const RUNNING = ['building', 'deploying'];
 // The function lets a run be started again after this long (handler.js).
@@ -78,33 +78,51 @@ function progress(i, state) {
     <div class="row">${button('step', i.id, 'I did it')}</div>`;
 }
 
-function actions(i, state) {
-  if (i.done_at) return '';
-  const running = state === 'building' || state === 'deploying';
-  const label = state === 'ready' || state === 'step' ? 'Build again' : i.kind === 'bug' ? 'Verify and Build' : 'Build';
-  return button('build', i.id, label, { disabled: running, main: !running && state !== 'ready' })
-    + button('deploy', i.id, 'Deploy', { disabled: state !== 'ready', main: state === 'ready' });
+const STATUS = { building: 'Building', ready: 'Ready', step: 'Needs a step', no_fix: 'Needs info', deploying: 'Deploying', failed: 'Failed' };
+function status(i, state) {
+  if (i.done_at) return state === 'deployed' ? 'Deployed' : KINDS[i.kind].finish.replace(/^./, c => c.toUpperCase());
+  const unsure = state === 'ready' && (i.build_untested ? 'no test' : i.build_weakened ? 'tests changed' : '');
+  return `${STATUS[state] ?? 'New'}${unsure ? `, ${unsure}` : ''}`;
 }
 
-// Bugs and enhancements in one list, bugs first. "editing" is the item whose notes are open.
-export function backlogRows(items, showFinished, now = new Date(), editing = null) {
-  return items.filter(i => showFinished || !i.done_at).sort((a, b) => (a.kind !== 'bug') - (b.kind !== 'bug')).map(i => {
-    const { label, finish } = KINDS[i.kind];
+// One button on the closed line (the next thing to do); the rest wait inside the opened row.
+function actions(i, state, isOpen) {
+  if (i.done_at) return { line: button('toggle', i.id, 'Reopen'), more: '' };
+  const running = state === 'building' || state === 'deploying';
+  const look = state === 'step' || state === 'no_fix' || state === 'failed';
+  const next = running || look ? null : state === 'ready' ? 'deploy' : 'build';
+  const label = state === 'ready' || state === 'step' ? 'Build again' : i.kind === 'bug' ? 'Verify and Build' : 'Build';
+  const build = button('build', i.id, label, { disabled: running, main: next === 'build' });
+  const deploy = button('deploy', i.id, 'Deploy', { disabled: state !== 'ready', main: next === 'deploy' });
+  const see = look && !isOpen ? button('row', i.id, state === 'step' ? 'See steps' : 'See why') : '';
+  return {
+    line: next === 'build' ? build : next === 'deploy' ? deploy : see,
+    more: (next === 'build' ? '' : build) + (next === 'deploy' ? '' : deploy)
+      + button('notes', i.id, 'Edit notes') + button('toggle', i.id, `Mark ${KINDS[i.kind].finish}`),
+  };
+}
+
+// Table rows for one kind. "open" is the row showing its details, "editing" the one whose notes are open.
+export function backlogRows(items, kind, { showFinished = false, now = new Date(), editing = null, open = null } = {}) {
+  return items.filter(i => i.kind === kind && (showFinished || !i.done_at)).map(i => {
     const state = stale(i, now) ? 'failed' : i.build_state;
+    const isOpen = open !== null && String(open) === String(i.id);
+    const { line, more } = actions(i, state, isOpen);
+    const row = `<tr class="line" data-row="${i.id}">
+    <td><button type="button" class="rowtoggle" data-row="${i.id}" aria-expanded="${isOpen}">${esc(i.title)}</button></td>
+    <td class="state">${status(i, state)}</td><td class="next">${line}</td></tr>`;
+    if (!isOpen) return row;
     const notes = editing === i.id
       ? `<textarea rows="4" data-text="${i.id}" aria-label="Notes">${esc(i.notes)}</textarea><div class="row">${button('save', i.id, 'Save notes', { main: true })}</div>`
-      : i.notes ? `<p class="note">${esc(i.notes)}</p>` : '';
-    const ended = i.done_at ? ` <span class="note">(${state === 'deployed' ? 'Deployed' : finish})</span>` : '';
-    return `<li class="entry">
-    <p><span class="tag">${label}</span> <strong>${esc(i.title)}</strong>${ended}</p>
+      : i.notes ? `<p class="note build-note">${esc(i.notes)}</p>` : '';
+    return `${row}<tr class="more"><td colspan="3">
     ${notes}
     ${i.done_at ? '' : progress(i, state)}
-    <div class="row">${actions(i, state)}</div>
-    <div class="row">${i.done_at ? '' : button('notes', i.id, 'Edit notes')}${button('toggle', i.id, i.done_at ? 'Reopen' : `Mark ${finish}`)}</div></li>`;
-  }).join('') || '<li class="note">Nothing in the backlog.</li>';
+    <div class="row">${more}</div></td></tr>`;
+  }).join('') || `<tr><td colspan="3" class="note">No ${KINDS[kind].many} in the backlog.</td></tr>`;
 }
 
-export const hasBacklog = section => section === 'bugs' || section === 'ideas';
+export const backlogKind = section => ({ bugs: 'bug', ideas: 'idea' })[section] ?? null;
 
 export function counts(errors, items) {
   const alerts = openErrors(errors).length;
