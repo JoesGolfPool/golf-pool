@@ -47,13 +47,17 @@ export function errorRows(errors) {
 }
 
 /* ---- Bugs and enhancements ---- */
-export function itemRows(items, kind, showFinished) {
-  const finish = kind === 'bug' ? 'fixed' : 'done';
-  return items.filter(i => i.kind === kind && (showFinished || !i.done_at)).map(i => `<li class="entry">
-    <p><strong>${esc(i.title)}</strong>${i.done_at ? ` <span class="note">(${finish})</span>` : ''}</p>
+const KINDS = { bug: { label: 'Bug', finish: 'fixed' }, idea: { label: 'Enhancement', finish: 'done' } };
+
+// Bugs and enhancements in one list, bugs first.
+export function backlogRows(items, showFinished) {
+  return items.filter(i => showFinished || !i.done_at).sort((a, b) => (a.kind !== 'bug') - (b.kind !== 'bug')).map(i => {
+    const { label, finish } = KINDS[i.kind];
+    return `<li class="entry">
+    <p><span class="tag">${label}</span> <strong>${esc(i.title)}</strong>${i.done_at ? ` <span class="note">(${finish})</span>` : ''}</p>
     ${i.notes ? `<p class="note">${esc(i.notes)}</p>` : ''}
-    <div class="row"><button type="button" class="btn ghost mini" data-toggle="${i.id}">${i.done_at ? 'Reopen' : `Mark ${finish}`}</button></div></li>`).join('')
-    || `<li class="note">No open ${kind === 'bug' ? 'bugs' : 'enhancements'}.</li>`;
+    <div class="row"><button type="button" class="btn ghost mini" data-toggle="${i.id}">${i.done_at ? 'Reopen' : `Mark ${finish}`}</button></div></li>`;
+  }).join('') || '<li class="note">Nothing in the backlog.</li>';
 }
 
 export function counts(errors, items) {

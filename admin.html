@@ -235,8 +235,6 @@
           <label for="bugNotes">Notes</label><textarea id="bugNotes" rows="3"></textarea>
           <button class="btn mini">Add bug</button>
         </form>
-        <label class="check"><input type="checkbox" id="bugDone"> Show fixed</label>
-        <ul class="entries" id="bugList"></ul>
       </section>
       <section class="hidden" data-section="ideas">
         <form id="ideaForm" class="card">
@@ -244,9 +242,10 @@
           <label for="ideaNotes">Notes</label><textarea id="ideaNotes" rows="3"></textarea>
           <button class="btn mini">Add idea</button>
         </form>
-        <label class="check"><input type="checkbox" id="ideaDone"> Show done</label>
-        <ul class="entries" id="ideaList"></ul>
       </section>
+      <h3 class="backlog-head">Backlog</h3>
+      <label class="check"><input type="checkbox" id="backlogDone"> Show finished</label>
+      <ul class="entries" id="backlog"></ul>
     </div>
   </main>
 </div>

@@ -3,7 +3,7 @@
 import { $, $$, show, ask, toast } from './dom.js';
 import { findEvent, tourFeed } from './logic.js';
 import { FEED } from './config.js';
-import { healthRows, healthList, errorRows, itemRows, counts } from './support-view.js';
+import { healthRows, healthList, errorRows, backlogRows, counts } from './support-view.js';
 
 export function initSupport({ db, call, getTournament }) {
   let errors = [], items = [], section = null, ready = false;
@@ -14,8 +14,7 @@ export function initSupport({ db, call, getTournament }) {
     $('#alertCount').textContent = n.alerts || '';
     $('#bugCount').textContent = n.bugs || '';
     $('#errorList').innerHTML = errorRows(errors);
-    $('#bugList').innerHTML = itemRows(items, 'bug', $('#bugDone').checked);
-    $('#ideaList').innerHTML = itemRows(items, 'idea', $('#ideaDone').checked);
+    $('#backlog').innerHTML = backlogRows(items, $('#backlogDone').checked);
   }
 
   function open(name) {
@@ -86,8 +85,13 @@ export function initSupport({ db, call, getTournament }) {
   });
   $$('[data-sub]').forEach(b => b.addEventListener('click', () => open(b.dataset.sub)));
   $('#healthAgain').addEventListener('click', check);
-  $('#bugDone').addEventListener('change', draw);
-  $('#ideaDone').addEventListener('change', draw);
+  $('#backlogDone').addEventListener('change', draw);
+  $('#backlog').addEventListener('click', event => {
+    const id = event.target.dataset.toggle;
+    if (!id) return;
+    const done = items.find(i => String(i.id) === id).done_at;
+    save(db.from('support_items').update({ done_at: done ? null : new Date().toISOString() }).eq('id', id));
+  });
 
   $('#errorList').addEventListener('click', event => {
     const { bug, dismiss } = event.target.dataset;
@@ -106,12 +110,6 @@ export function initSupport({ db, call, getTournament }) {
       const title = $(`#${kind}Title`).value.trim();
       if (!title) return toast('Give it a title.');
       if (await save(db.from('support_items').insert({ kind, title, notes: $(`#${kind}Notes`).value.trim() }))) event.target.reset();
-    });
-    $(`#${kind}List`).addEventListener('click', event => {
-      const id = event.target.dataset.toggle;
-      if (!id) return;
-      const done = items.find(i => String(i.id) === id).done_at;
-      save(db.from('support_items').update({ done_at: done ? null : new Date().toISOString() }).eq('id', id));
     });
   }
 
