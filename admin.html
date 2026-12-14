@@ -162,6 +162,18 @@
             <button type="button" class="btn gold go" id="endBtn">End pool</button>
           </div>
         </section>
+        <div class="card" id="autoCard">
+          <h3>Automatic emails</h3>
+          <label class="check"><input type="checkbox" id="autoOn" disabled> Email reminders and results for this tournament</label>
+          <p class="note">Reminders go Tuesday and Wednesday around 5 PM Eastern to anyone who has not picked. Results go around 8 PM Eastern on the last day. A late finish or a doubtful score is held, and you are emailed.</p>
+          <p class="note" id="autoStatus" role="status"></p>
+          <div class="row">
+            <button type="button" class="btn ghost mini" id="autoConnect">Allow automatic sending</button>
+            <button type="button" class="btn ghost mini hidden" id="autoCheck">Test permission</button>
+            <button type="button" class="btn ghost mini hidden" id="autoOff">Stop and forget permission</button>
+            <button type="button" class="btn ghost mini" data-preview="reminder">Preview the reminder</button>
+          </div>
+        </div>
         <div id="mailbar">
           <div class="row hidden" id="googleAgain"><button type="button" class="btn" id="googleAgainBtn">Sign in with Google to send</button></div>
           <p class="emailnote" id="sendNote" role="status"></p>

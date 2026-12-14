@@ -2,7 +2,7 @@ import { $, $$, show, client, ask, toast } from './dom.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
 import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally, TOURS, eventKey, tourOf, tourFeed, upcomingEvents, defaultZone, suggestedTee } from './logic.js';
-import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pickRows } from './views.js';
+import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pickRows, autoStatusText } from './views.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
 // Read before Supabase touches the address bar.
@@ -35,6 +35,7 @@ async function load() {
     ]);
     Object.assign(state, { tournament, members, invitations, entries, golfers, changes, season, results: null, board: null, warnings: [] });
     render();
+    loadAuto();
     if (stage() === 'locked') await loadResults(id);
   } catch (error) {
     console.error(error);
@@ -447,6 +448,76 @@ $('#editForm').addEventListener('submit', async event => {
   $('#editSave').disabled = false;
 });
 
+/* ---- Automatic emails ---- */
+const CONNECT = 'pool.connect';
+
+// Asked for separately, so a database without it only greys out this card.
+async function loadAuto() {
+  let status = null;
+  try { status = await ask(db.rpc('auto_mail_status')); }
+  catch (error) { console.warn(error.message); }
+  const connected = !!status?.connected;
+  const on = !!state.tournament?.auto_emails;
+  $('#autoStatus').textContent = autoStatusText(status);
+  $('#autoOn').checked = on;
+  $('#autoOn').disabled = !connected && !on;
+  $('#autoConnect').disabled = !status;
+  $('#autoConnect').textContent = connected ? 'Allow again' : 'Allow automatic sending';
+  show($('#autoCheck'), connected);
+  show($('#autoOff'), connected);
+}
+
+async function callFunction(body) {
+  const { data, error } = await db.functions.invoke('send-email', { body });
+  if (!error) return data;
+  const said = await error.context?.json?.().catch(() => null);
+  throw new Error(said?.error ?? error.message);
+}
+
+$('#autoOn').addEventListener('change', () => {
+  const { id } = state.tournament;
+  run(() => ask(db.from('tournaments').update({ auto_emails: $('#autoOn').checked }).eq('id', id)));
+});
+$('#autoConnect').addEventListener('click', async () => {
+  sessionStorage.setItem(CONNECT, '1');
+  // "offline" is what makes Google hand over a permission that lasts; "consent" makes it do so every time.
+  const { error } = await db.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      scopes: 'https://www.googleapis.com/auth/gmail.send',
+      redirectTo: `${location.origin}${location.pathname}`,
+      queryParams: { access_type: 'offline', prompt: 'consent' },
+    },
+  });
+  if (error) $('#autoStatus').textContent = 'Google sign-in is not set up yet.';
+});
+async function connect(refreshToken) {
+  try {
+    await callFunction({ action: 'connect', refreshToken });
+    toast('Automatic sending allowed.');
+  } catch (error) {
+    console.error(error);
+    toast(`Not connected: ${error.message}`);
+  }
+  // A fresh session no longer carries Google's permission, so the browser stops holding it.
+  await db.auth.refreshSession();
+  await loadAuto();
+}
+$('#autoCheck').addEventListener('click', async () => {
+  try {
+    const { alive } = await callFunction({ action: 'check' });
+    toast(alive ? 'The permission works.' : 'Google no longer accepts it. Click Allow again.');
+  } catch (error) { toast(error.message); }
+});
+$('#autoOff').addEventListener('click', async () => {
+  if (!confirm('Stop all automatic emails and forget the Google permission?')) return;
+  try {
+    await callFunction({ action: 'disconnect' });
+    if (state.tournament?.auto_emails) await ask(db.from('tournaments').update({ auto_emails: false }).eq('id', state.tournament.id));
+  } catch (error) { toast(error.message); }
+  await load();
+});
+
 $$('[role="tab"]').forEach(tab => tab.addEventListener('click', () => {
   $$('[role="tab"]').forEach(x => x.setAttribute('aria-selected', x === tab));
   $$('[data-panel]').forEach(p => p.classList.toggle('on', p.dataset.panel === tab.dataset.tab));
@@ -600,5 +671,11 @@ db.auth.onAuthStateChange((_event, session) => {
   // First thing: Google's token is only on the session right after sign-in, and a refresh drops it.
   const google = keepToken(kept(), session?.provider_token);
   if (google) sessionStorage.setItem(GOOGLE, JSON.stringify(google));
+  if (sessionStorage.getItem(CONNECT) && session?.provider_refresh_token) {
+    const lasting = session.provider_refresh_token;
+    // Cleared at once, so a second sign-in event does not connect twice.
+    sessionStorage.removeItem(CONNECT);
+    setTimeout(() => connect(lasting), 0);
+  }
   setTimeout(() => enter(session), 0);
 });

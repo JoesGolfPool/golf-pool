@@ -248,3 +248,15 @@ export function seasonRows(people) {
   return people.map(p => `<tr><td>${esc(p.name)}</td><td class="num">${p.events}</td><td class="num">${money(p.fees)}</td><td class="num">${money(p.won)}</td><td class="num${
     p.net < 0 ? ' neg' : ''}">${signedMoney(p.net)}</td></tr>`).join('') || '<tr><td colspan="5">No finished tournaments yet.</td></tr>';
 }
+
+/* ---- Automatic emails ---- */
+const clockTime = at => new Date(at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+export function autoStatusText(status, now = new Date()) {
+  if (!status) return 'Automatic emails are not set up on the server yet.';
+  if (!status.connected) return 'Not connected. Allow automatic sending first.';
+  if (status.problem) return `Problem: ${status.problem}`;
+  if (!status.ran_at) return `Sending from ${status.email}. The timer has not run yet.`;
+  // It runs every 15 minutes, so an hour of silence means it has stopped.
+  if (now - new Date(status.ran_at) > 36e5) return `The timer has not run since ${clockTime(status.ran_at)}.`;
+  return `Sending from ${status.email}. Last check ${clockTime(status.ran_at)}.`;
+}
