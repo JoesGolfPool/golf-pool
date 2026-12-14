@@ -1,7 +1,7 @@
 import { $, $$, show, client, ask, toast } from './dom.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
-import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally, TOURS, eventKey, tourOf, tourFeed, upcomingEvents, defaultZone, defaultTee } from './logic.js';
+import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally, TOURS, eventKey, tourOf, tourFeed, upcomingEvents, defaultZone, suggestedTee } from './logic.js';
 import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pickRows } from './views.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
@@ -233,9 +233,10 @@ const showTee = value => {
 $('#evTour').addEventListener('change', () => showTee(''));
 
 $('#evPick').addEventListener('change', () => {
-  const tee = defaultTee($('#evPick').selectedOptions[0]?.dataset.start, defaultZone($('#evTour').value));
+  const start = $('#evPick').selectedOptions[0]?.dataset.start;
+  const { tee, practice } = suggestedTee(start, defaultZone($('#evTour').value));
   showTee(tee ? boxTime(tee) : '');
-  $('#startNote').textContent = startNote($('#evPick').selectedOptions[0]?.dataset.start);
+  $('#startNote').textContent = startNote(start, practice);
 });
 
 $('#newEvent').addEventListener('submit', event => {

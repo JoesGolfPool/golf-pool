@@ -343,3 +343,13 @@ export function seasonTally(tournaments) {
   return [...people.values()].map(p => ({ ...p, net: p.won - p.fees }))
     .sort((a, b) => b.net - a.net || a.name.localeCompare(b.name));
 }
+
+// A tournament that has already started can only be practice, so give it a date with picks still open:
+// the first Thursday at least a week away.
+export function suggestedTee(start, zone, now = new Date()) {
+  const real = defaultTee(start, zone);
+  if (!real || real > now) return { tee: real, practice: false };
+  const day = new Date(+now + 7 * 864e5);
+  day.setUTCDate(day.getUTCDate() + (11 - day.getUTCDay()) % 7);
+  return { tee: defaultTee(day.toISOString(), zone), practice: true };
+}

@@ -220,7 +220,9 @@ export const lockNote = lock => Number.isNaN(lock?.getTime() ?? NaN) ? ''
   : `Picks would lock ${lock.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} your time.`;
 
 // The day only: ESPN's time of day is not the first tee.
-export const startNote = start => start
+export const startNote = (start, practice) => practice
+  ? 'That tournament has already started, so use it for practice only. The first tee below is set at least a week ahead, so picks stay open.'
+  : start
   ? `The tournament starts ${new Date(start).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}. The first tee below is filled in for you; change it if you know the real time.`
   : '';
 
