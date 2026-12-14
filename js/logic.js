@@ -268,17 +268,9 @@ export function upcomingEvents(feeds, now = new Date()) {
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
 }
 
-/* ---- First tee default. ESPN gives only the date, so assume 7:00 AM where the course is. ---- */
-export const COURSE_ZONES = [
-  ['America/New_York', 'US Eastern'], ['America/Chicago', 'US Central'], ['America/Denver', 'US Mountain'],
-  ['America/Los_Angeles', 'US Pacific'], ['Pacific/Honolulu', 'Hawaii'], ['America/Nassau', 'Bahamas'],
-  ['America/Mexico_City', 'Mexico'], ['America/Argentina/Buenos_Aires', 'Argentina'],
-  ['Europe/London', 'UK and Ireland'], ['Europe/Paris', 'Central Europe'], ['Africa/Casablanca', 'Morocco'],
-  ['Africa/Johannesburg', 'South Africa'], ['Africa/Nairobi', 'Kenya'], ['Indian/Mauritius', 'Mauritius'],
-  ['Asia/Dubai', 'Dubai and Abu Dhabi'], ['Asia/Bahrain', 'Bahrain and Qatar'], ['Asia/Kolkata', 'India'],
-  ['Asia/Bangkok', 'Thailand'], ['Asia/Singapore', 'Singapore, China and Hong Kong'], ['Asia/Tokyo', 'Japan and Korea'],
-  ['Australia/Sydney', 'Australia East'], ['Australia/Perth', 'Australia West'], ['Pacific/Auckland', 'New Zealand'],
-].map(([zone, label]) => ({ zone, label }));
+/* ---- First tee default. ESPN gives only the date, so assume 7:00 AM in the tour's usual time zone. ---- */
+// Dubai is early for most DP World events, so picks lock before play starts.
+export const defaultZone = tour => tour === 'eur' ? 'Asia/Dubai' : 'America/New_York';
 
 // How far the zone's clock is ahead of UTC at that moment.
 function ahead(zone, time) {
@@ -289,7 +281,7 @@ function ahead(zone, time) {
 }
 
 export function defaultTee(start, zone) {
-  if (!start || !zone) return null;
+  if (!start) return null;
   const [year, month, day] = start.slice(0, 10).split('-').map(Number);
   const seven = Date.UTC(year, month - 1, day, 7);
   // Twice, in case the clocks change between the two instants.

@@ -1,7 +1,7 @@
 import { $, $$, show, client, ask, toast } from './dom.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
-import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally, TOURS, eventKey, tourOf, tourFeed, upcomingEvents, COURSE_ZONES, defaultTee } from './logic.js';
+import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally, TOURS, eventKey, tourOf, tourFeed, upcomingEvents, defaultZone, defaultTee } from './logic.js';
 import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pickRows } from './views.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
@@ -230,18 +230,11 @@ const showTee = value => {
   $('#firstTee').value = value;
   $('#firstTee').dispatchEvent(new Event('input'));
 };
-// A new tournament may be in another country, so the zone is asked for each time.
-const clearTee = () => { $('#evZone').value = ''; showTee(''); };
-$('#evZone').replaceChildren(new Option('Choose where it is played', ''), ...COURSE_ZONES.map(z => new Option(z.label, z.zone)));
-$('#evZone').addEventListener('change', () => {
-  const tee = defaultTee($('#evPick').selectedOptions[0]?.dataset.start, $('#evZone').value);
-  if (tee) showTee(boxTime(tee));
-  else if ($('#evZone').value) toast('Choose the tournament first.');
-});
-$('#evTour').addEventListener('change', clearTee);
+$('#evTour').addEventListener('change', () => showTee(''));
 
 $('#evPick').addEventListener('change', () => {
-  clearTee();
+  const tee = defaultTee($('#evPick').selectedOptions[0]?.dataset.start, defaultZone($('#evTour').value));
+  showTee(tee ? boxTime(tee) : '');
   $('#startNote').textContent = startNote($('#evPick').selectedOptions[0]?.dataset.start);
 });
 

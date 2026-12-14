@@ -221,7 +221,7 @@ export const lockNote = lock => Number.isNaN(lock?.getTime() ?? NaN) ? ''
 
 // The day only: ESPN's time of day is not the first tee.
 export const startNote = start => start
-  ? `The tournament starts ${new Date(start).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}. Choose the course time zone to fill in 7:00 AM.`
+  ? `The tournament starts ${new Date(start).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}. The first tee below is filled in for you; change it if you know the real time.`
   : '';
 
 /* ---- Scheffler rule: one Group 1 golfer nobody may pick ---- */
