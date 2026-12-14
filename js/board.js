@@ -1,6 +1,6 @@
 import { $, $$, show, publicClient, ask } from './dom.js';
 import { FEED } from './config.js';
-import { readFeed, buildBoard, findEvent, boardView, roundsPlayed, onReturn, isPoolId } from './logic.js';
+import { readFeed, buildBoard, findEvent, boardView, roundsPlayed, onReturn, isPoolId, tourFeed } from './logic.js';
 import { money, pickIdFrom, boardFor } from './views.js';
 
 const db = publicClient();
@@ -65,7 +65,7 @@ async function load() {
 
   line = 'Scores are not available right now.';
   try {
-    const event = await findEvent(pool, async query => (await fetch(FEED + query)).json());
+    const event = await findEvent(pool, async (query, tour) => (await fetch(tourFeed(FEED, tour) + query)).json());
     if (event) {
       lastEvent = event;
       const at = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });

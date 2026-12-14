@@ -52,10 +52,12 @@
     <form id="newEvent" class="card">
       <h3 id="newTitle">New tournament</h3>
       <div class="grid2">
-        <div><label for="evPick">Tournament (DP World Tour)</label><select id="evPick" required><option value="">Loading from ESPN…</option></select></div>
+        <div><label for="evTour">Tour</label><select id="evTour"></select></div>
+        <div><label for="evPick">Tournament</label><select id="evPick" required><option value="">Loading from ESPN…</option></select></div>
+        <div><label for="evZone">Course time zone</label><select id="evZone"></select></div>
         <div><label for="firstTee">First tee time (your time)</label><input id="firstTee" type="datetime-local" required></div>
       </div>
-      <p class="note" id="startNote">Enter the first tee in your own time.</p>
+      <p class="note" id="startNote">Choose the course time zone to fill in 7:00 AM there, then correct it if you know the real tee time.</p>
       <p class="note" id="lockNote" role="status"></p>
       <p class="note">Picks lock Wednesday 11:59 PM Eastern, or an hour before the first tee if that is earlier.</p>
       <button class="btn mt" id="createBtn">Create tournament</button>

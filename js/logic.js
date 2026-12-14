@@ -245,11 +245,63 @@ export const boardView = (saved, narrow) => ['phone', 'desktop'].includes(saved)
 // A tab left in the background can be minutes stale, so fetch again as soon as it is looked at.
 export const onReturn = (doc, refresh) => doc.addEventListener('visibilitychange', () => { if (!doc.hidden) refresh(); });
 
+/* ---- Tours. A pool stores "pga:123"; a bare number is DP World Tour, as every pool was at first. ---- */
+export const TOURS = [
+  { key: 'eur', label: 'DP World Tour' },
+  { key: 'pga', label: 'PGA Tour' },
+  { key: 'ntw', label: 'Korn Ferry Tour' },
+  { key: 'lpga', label: 'LPGA Tour' },
+  { key: 'champions-tour', label: 'PGA Tour Champions' },
+];
+export const eventKey = (tour, id) => tour === 'eur' ? id : `${tour}:${id}`;
+export function tourOf(key) {
+  const [first, second] = String(key ?? '').split(':');
+  return second ? { tour: first, id: second } : { tour: 'eur', id: first };
+}
+export const tourFeed = (feed, tour) => feed.replace('/eur/', `/${tour}/`);
+
+// Events worth starting a pool on: this season's and next's, from ten days ago on.
+export function upcomingEvents(feeds, now = new Date()) {
+  const recent = now - 10 * 864e5;
+  const found = new Map(feeds.flatMap(f => f.leagues?.[0]?.calendar ?? []).map(e => [e.id, e]));
+  return [...found.values()].filter(e => new Date(e.startDate) > recent)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+}
+
+/* ---- First tee default. ESPN gives only the date, so assume 7:00 AM where the course is. ---- */
+export const COURSE_ZONES = [
+  ['America/New_York', 'US Eastern'], ['America/Chicago', 'US Central'], ['America/Denver', 'US Mountain'],
+  ['America/Los_Angeles', 'US Pacific'], ['Pacific/Honolulu', 'Hawaii'], ['America/Nassau', 'Bahamas'],
+  ['America/Mexico_City', 'Mexico'], ['America/Argentina/Buenos_Aires', 'Argentina'],
+  ['Europe/London', 'UK and Ireland'], ['Europe/Paris', 'Central Europe'], ['Africa/Casablanca', 'Morocco'],
+  ['Africa/Johannesburg', 'South Africa'], ['Africa/Nairobi', 'Kenya'], ['Indian/Mauritius', 'Mauritius'],
+  ['Asia/Dubai', 'Dubai and Abu Dhabi'], ['Asia/Bahrain', 'Bahrain and Qatar'], ['Asia/Kolkata', 'India'],
+  ['Asia/Bangkok', 'Thailand'], ['Asia/Singapore', 'Singapore, China and Hong Kong'], ['Asia/Tokyo', 'Japan and Korea'],
+  ['Australia/Sydney', 'Australia East'], ['Australia/Perth', 'Australia West'], ['Pacific/Auckland', 'New Zealand'],
+].map(([zone, label]) => ({ zone, label }));
+
+// How far the zone's clock is ahead of UTC at that moment.
+function ahead(zone, time) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).formatToParts(new Date(time)).map(p => [p.type, p.value]));
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute) - time;
+}
+
+export function defaultTee(start, zone) {
+  if (!start || !zone) return null;
+  const [year, month, day] = start.slice(0, 10).split('-').map(Number);
+  const seven = Date.UTC(year, month - 1, day, 7);
+  // Twice, in case the clocks change between the two instants.
+  return new Date(seven - ahead(zone, seven - ahead(zone, seven)));
+}
+
 // ESPN shows only the current week unless asked for a date, so an older pool asks for its own.
 export async function findEvent(pool, get) {
-  const find = feed => feed.events?.find(e => e.id === pool.feed_event_id);
-  const current = await get('');
-  return find(current) ?? find(await get(`?dates=${eventDay(current, pool.feed_event_id, pool.first_tee)}`));
+  const { tour, id } = tourOf(pool.feed_event_id);
+  const find = feed => feed.events?.find(e => e.id === id);
+  const current = await get('', tour);
+  return find(current) ?? find(await get(`?dates=${eventDay(current, id, pool.first_tee)}`, tour));
 }
 
 // The finished leaderboard: the saved one if there is one, or null until ESPN says it is over.

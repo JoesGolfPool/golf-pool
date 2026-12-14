@@ -1,7 +1,7 @@
 import { $, $$, show, client, ask, toast } from './dom.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
-import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally } from './logic.js';
+import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally, TOURS, eventKey, tourOf, tourFeed, upcomingEvents, COURSE_ZONES, defaultTee } from './logic.js';
 import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pickRows } from './views.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
@@ -48,7 +48,7 @@ async function loadResults(id) {
   try {
     const pool = await ask(db.rpc('leaderboard', { p_tournament: id }));
     let event;
-    try { event = await findEvent(pool, async query => (await fetch(FEED + query)).json()); }
+    try { event = await findEvent(pool, async (query, tour) => (await fetch(tourFeed(FEED, tour) + query)).json()); }
     // Saved standings can be sent without ESPN.
     catch (error) { if (!pool.final) throw error; }
     state.board = finalBoard(pool, event);
@@ -199,13 +199,20 @@ $('#teeForm').addEventListener('submit', event => {
 });
 
 /* ---- Tournament ---- */
+let calendarAsked = 0;
 async function loadCalendar() {
+  const tour = $('#evTour').value;
+  const asked = ++calendarAsked;
+  const select = $('#evPick');
+  select.replaceChildren(new Option('Loading from ESPN…', ''));
+  $('#startNote').textContent = '';
+  const get = async query => (await fetch(tourFeed(FEED, tour) + query)).json();
   try {
-    const feed = await (await fetch(FEED)).json();
-    const recent = Date.now() - 10 * 864e5;
-    const events = feed.leagues[0].calendar.filter(e => new Date(e.startDate) > recent);
-    const select = $('#evPick');
-    select.replaceChildren(new Option('Choose a tournament', ''), ...events.map(e => {
+    // Off season, ESPN's calendar is still last season's, so ask for next year's too.
+    const feeds = await Promise.all([get(''), get(`?dates=${new Date().getFullYear() + 1}`).catch(() => ({}))]);
+    if (asked !== calendarAsked) return; // another tour was chosen meanwhile
+    const events = upcomingEvents(feeds);
+    select.replaceChildren(new Option(events.length ? 'Choose a tournament' : 'No upcoming tournaments listed', ''), ...events.map(e => {
       const option = new Option(`${e.label} (${new Date(e.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})`, e.id);
       option.dataset.name = e.label;
       option.dataset.start = e.startDate;
@@ -213,11 +220,28 @@ async function loadCalendar() {
     }));
   } catch (error) {
     console.error(error);
-    $('#evPick').replaceChildren(new Option('ESPN did not answer. Reload to try again.', ''));
+    if (asked === calendarAsked) select.replaceChildren(new Option('ESPN did not answer. Reload to try again.', ''));
   }
 }
+$('#evTour').replaceChildren(...TOURS.map(t => new Option(t.label, t.key)));
+$('#evTour').addEventListener('change', loadCalendar);
+
+const showTee = value => {
+  $('#firstTee').value = value;
+  $('#firstTee').dispatchEvent(new Event('input'));
+};
+// A new tournament may be in another country, so the zone is asked for each time.
+const clearTee = () => { $('#evZone').value = ''; showTee(''); };
+$('#evZone').replaceChildren(new Option('Choose where it is played', ''), ...COURSE_ZONES.map(z => new Option(z.label, z.zone)));
+$('#evZone').addEventListener('change', () => {
+  const tee = defaultTee($('#evPick').selectedOptions[0]?.dataset.start, $('#evZone').value);
+  if (tee) showTee(boxTime(tee));
+  else if ($('#evZone').value) toast('Choose the tournament first.');
+});
+$('#evTour').addEventListener('change', clearTee);
 
 $('#evPick').addEventListener('change', () => {
+  clearTee();
   $('#startNote').textContent = startNote($('#evPick').selectedOptions[0]?.dataset.start);
 });
 
@@ -230,7 +254,7 @@ $('#newEvent').addEventListener('submit', event => {
   if (tooSoon) return toast(tooSoon);
   run(() => ask(db.from('tournaments').insert({
     name: picked.dataset.name,
-    feed_event_id: picked.value,
+    feed_event_id: eventKey($('#evTour').value, picked.value),
     first_tee: firstTee.toISOString(),
     locks_at: lockTime(firstTee).toISOString(),
     // Last time's message is a good start for this one.
@@ -573,7 +597,9 @@ async function enter(session) {
     return;
   }
   show($('#app'), true);
-  await Promise.all([loadCalendar(), load()]);
+  await load();
+  if (state.tournament) $('#evTour').value = tourOf(state.tournament.feed_event_id).tour;
+  await loadCalendar();
 }
 // Supabase warns against calling it again from inside this callback, so step out first.
 db.auth.onAuthStateChange((_event, session) => {
