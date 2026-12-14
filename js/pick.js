@@ -43,7 +43,7 @@ async function load() {
   $('#lockAt').textContent = new Date(page.locks_at).toLocaleString('en-US', { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
   $('#nm').value = page.name;
   $('#em').value = page.email;
-  $('#rows').innerHTML = pickRows(page.golfers, page.picks);
+  $('#rows').innerHTML = pickRows(page.golfers, page.picks, page.excluded);
   $('#saved').textContent = page.picks.length ? [pickNotes.back, savedLine(page.saved_at)].filter(Boolean).join(' ') : '';
   count();
 }

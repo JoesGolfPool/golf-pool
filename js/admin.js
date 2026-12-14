@@ -1,14 +1,14 @@
 import { $, $$, show, client, ask, toast } from './dom.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
-import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings } from './logic.js';
-import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote } from './views.js';
+import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally } from './logic.js';
+import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pickRows } from './views.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
 // Read before Supabase touches the address bar.
 let arrivedProblem = signInProblem(location.href);
 const db = client({ flowType: 'pkce', detectSessionInUrl: true, persistSession: true });
-const state = { tournament: null, members: [], invitations: [], entries: [], golfers: [], results: null, board: null, warnings: [] };
+const state = { tournament: null, members: [], invitations: [], entries: [], golfers: [], changes: [], season: [], results: null, board: null, warnings: [] };
 const stage = () => stageOf(state.tournament);
 const when = t => new Date(t).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -23,14 +23,17 @@ async function load() {
   try {
     const [tournament] = await ask(db.from('tournaments').select('*').order('created_at', { ascending: false }).limit(1));
     const id = tournament?.id;
-    const [members, invitations, entries, golfers] = await Promise.all([
+    const [members, invitations, entries, golfers, changes, season] = await Promise.all([
       ask(db.from('members').select('*').order('name')),
       // Name the columns: the link code column is not readable from a browser.
       id ? ask(db.from('invitations').select('id, member_id, sent_at, picks_sent_at, results_sent_at').eq('tournament_id', id)) : [],
       id ? ask(db.rpc('entry_status', { p_tournament: id })) : [],
       id ? ask(db.from('golfers').select('id, name, group_no, rank').eq('tournament_id', id).order('rank').order('name')) : [],
+      id ? ask(db.from('pick_changes').select('id, invitation_id, emailed_at, invitations!inner(tournament_id)')
+        .eq('invitations.tournament_id', id).order('changed_at', { ascending: false })) : [],
+      ask(db.from('tournaments').select('entry_fee_cents, final_results').not('final_results', 'is', null)),
     ]);
-    Object.assign(state, { tournament, members, invitations, entries, golfers, results: null, board: null, warnings: [] });
+    Object.assign(state, { tournament, members, invitations, entries, golfers, changes, season, results: null, board: null, warnings: [] });
     render();
     if (stage() === 'locked') await loadResults(id);
   } catch (error) {
@@ -117,6 +120,10 @@ function render() {
 
   for (const id of ['#meta', '#pool']) show($(id), active);
   show($('#newEvent'), !active);
+  show($('#entriesPool'), active);
+  show($('#noEntries'), !active);
+  $('#seasonBody').innerHTML = seasonRows(seasonTally(state.season));
+  if (now !== 'open') closeEditor();
   show($('#boardLink'), locked);
   show($('#cancelBtn'), now === 'setup' || now === 'open');
   show($('#lastPool'), !!t && !active);
@@ -149,8 +156,12 @@ function render() {
   $('#memberList').innerHTML = lists.others;
   $('#inviteList').innerHTML = lists.invited;
   $('#addAll').disabled = locked || !uninvited().length;
-  $('#entryBody').innerHTML = entryRows(state.members, state.invitations, state.entries, now);
-  $('#groups').innerHTML = state.golfers.length ? groupCards(state.golfers) : '';
+  $('#entryBody').innerHTML = entryRows(state.members, state.invitations, state.entries, now, state.changes);
+  $('#groups').innerHTML = state.golfers.length ? groupCards(state.golfers, t.excluded_golfer_id) : '';
+  drawScheffler(t, locked);
+  // Leave words still being typed alone.
+  if (document.activeElement !== $('#welcome')) $('#welcome').value = t.welcome_message ?? '';
+  $('#welcome').disabled = locked;
   show($('#oddsCard'), !locked);
   drawEmailButtons();
   checkEmails();
@@ -222,6 +233,8 @@ $('#newEvent').addEventListener('submit', event => {
     feed_event_id: picked.value,
     first_tee: firstTee.toISOString(),
     locks_at: lockTime(firstTee).toISOString(),
+    // Last time's message is a good start for this one.
+    welcome_message: state.tournament?.welcome_message ?? '',
   })));
 });
 
@@ -330,6 +343,92 @@ $('#oddsBtn').addEventListener('click', () => {
   }, error => error.code === '23503' ? "Someone has already picked, so the groups can't be rebuilt." : null);
 });
 
+/* ---- Scheffler rule ---- */
+function drawScheffler(t, locked) {
+  const s = schefflerState(t, state.golfers, state.invitations);
+  show($('#scheffler'), s.show && !locked);
+  const box = $('#schefflerOn'), pick = $('#schefflerPick');
+  box.checked = s.on;
+  box.disabled = pick.disabled = s.disabled;
+  show(pick, s.on);
+  pick.replaceChildren(new Option('Choose the golfer', ''), ...s.golfers.map(g => new Option(g.name, g.id)));
+  pick.value = s.chosen;
+  $('#schefflerNote').textContent = s.note;
+}
+const exclude = golferId => {
+  const { id } = state.tournament;
+  run(() => ask(db.from('tournaments').update({ excluded_golfer_id: golferId }).eq('id', id)));
+};
+// Ticking only opens the list; choosing from it is what saves.
+$('#schefflerOn').addEventListener('change', () => {
+  if ($('#schefflerOn').checked) return show($('#schefflerPick'), true);
+  show($('#schefflerPick'), false);
+  if (state.tournament.excluded_golfer_id) exclude(null);
+});
+$('#schefflerPick').addEventListener('change', () => { if ($('#schefflerPick').value) exclude($('#schefflerPick').value); });
+
+/* ---- Welcome message ---- */
+async function saveWelcome() {
+  const welcome_message = $('#welcome').value.trim();
+  if (!state.tournament || welcome_message === (state.tournament.welcome_message ?? '')) return;
+  const { id } = state.tournament;
+  try {
+    await ask(db.from('tournaments').update({ welcome_message }).eq('id', id));
+    state.tournament.welcome_message = welcome_message;
+    $('#welcomeNote').textContent = 'Saved.';
+  } catch (error) {
+    console.error(error);
+    $('#welcomeNote').textContent = 'Not saved. Try again.';
+    throw error;
+  }
+}
+$('#welcome').addEventListener('change', () => saveWelcome().catch(() => {}));
+
+/* ---- Editing one person's picks ---- */
+let editing = null;
+function closeEditor() {
+  editing = null;
+  show($('#editForm'), false);
+}
+async function openEditor(invitationId) {
+  try {
+    const person = await ask(db.rpc('admin_picks_for', { p_invitation: invitationId }));
+    editing = invitationId;
+    $('#editTitle').textContent = `Picks for ${person.name}`;
+    $('#editRows').innerHTML = pickRows(person.golfers, person.picks, person.excluded);
+    show($('#editForm'), true);
+    $('#editForm').scrollIntoView({ block: 'nearest' });
+  } catch (error) {
+    console.error(error);
+    toast(friendlyError(error));
+    await load();
+  }
+}
+$('#entryBody').addEventListener('click', event => {
+  const { edit, change } = event.target.closest('button')?.dataset ?? {};
+  if (edit) openEditor(edit);
+  if (change) email('edited', { changeId: change });
+});
+$('#editCancel').addEventListener('click', closeEditor);
+$('#editForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const golfers = $$('#editRows .pk').map(s => s.value);
+  if (golfers.some(g => !g)) return toast('Pick one golfer from each group.');
+  $('#editSave').disabled = true;
+  try {
+    const changeId = await ask(db.rpc('admin_set_picks', { p_invitation: editing, p_golfers: golfers }));
+    closeEditor();
+    toast('Picks saved.');
+    // Saved either way; without Google permission the row keeps an "Email the change" button.
+    await email('edited', { changeId });
+  } catch (error) {
+    console.error(error);
+    toast(friendlyError(error));
+    await load();
+  }
+  $('#editSave').disabled = false;
+});
+
 $$('[role="tab"]').forEach(tab => tab.addEventListener('click', () => {
   $$('[role="tab"]').forEach(x => x.setAttribute('aria-selected', x === tab));
   $$('[data-panel]').forEach(p => p.classList.toggle('on', p.dataset.panel === tab.dataset.tab));
@@ -353,12 +452,24 @@ function drawEmailButtons() {
 
 async function email(action, more = {}) {
   if (sending) return;
-  const note = $(action === 'preview' ? '#previewNote' : '#sendNote');
+  const note = $(action === 'preview' ? '#previewNote' : action === 'edited' ? '#editNote' : '#sendNote');
   const googleToken = liveToken(kept());
-  if (!googleToken) { note.textContent = sendSummary({ error: 'google' }); drawEmailButtons(); return; }
+  if (!googleToken) {
+    note.textContent = sendSummary({ error: 'google' });
+    drawEmailButtons();
+    if (action === 'edited') await load();
+    return;
+  }
   sending = true;
   drawEmailButtons();
   note.textContent = 'Sending...';
+  // The invitation must say what is on screen.
+  try { await saveWelcome(); }
+  catch { sending = false; note.textContent = 'Not sent: your message could not be saved.'; return drawEmailButtons(); }
+  if (action === 'preview') {
+    const t = state.tournament;
+    more = { ...more, draft: { welcome: t.welcome_message, excluded: state.golfers.find(g => g.id === t.excluded_golfer_id)?.name } };
+  }
   const { data, error } = await db.functions.invoke('send-email', {
     body: { action, googleToken, tournamentId: state.tournament.id, ...more },
   });

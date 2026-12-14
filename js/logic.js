@@ -47,6 +47,9 @@ const BY_CODE = {
   23505: "That's already on the list.",
 };
 const BY_MESSAGE = [
+  ['not allowed in this pool', "That golfer can't be picked in this pool (Scheffler rule)."],
+  ['someone has already picked that golfer', "Someone has already picked that golfer, so they can't be excluded."],
+  ['the Scheffler rule is fixed', 'Invitations have gone out, so the Scheffler rule is fixed.'],
   ['golfer already picked', "Someone has already picked that golfer, so their group can't change."],
   ['the lock is final', "Picks are locked. That can't be changed."],
   ['picks are locked', 'Picks are locked.'],
@@ -280,3 +283,19 @@ export function resultWarnings(pool, event) {
 
 // Preview emails link to a pool called "sample", which the database has no id for.
 export const isPoolId = id => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id ?? '');
+
+/* ---- Season: every tournament with saved final standings, added up by name ---- */
+export function seasonTally(tournaments) {
+  const people = new Map();
+  for (const t of tournaments) {
+    for (const row of t.final_results?.rows ?? []) {
+      const sum = people.get(row.name) ?? { name: row.name, events: 0, fees: 0, won: 0 };
+      sum.events += 1;
+      sum.fees += t.entry_fee_cents;
+      sum.won += row.pay ?? 0;
+      people.set(row.name, sum);
+    }
+  }
+  return [...people.values()].map(p => ({ ...p, net: p.won - p.fees }))
+    .sort((a, b) => b.net - a.net || a.name.localeCompare(b.name));
+}

@@ -42,6 +42,13 @@
       </div>
     </div>
 
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="setup" aria-selected="true">Steps</button>
+      <button role="tab" data-tab="entries" aria-selected="false">Entries</button>
+      <button role="tab" data-tab="season" aria-selected="false">Season</button>
+    </div>
+
+    <div class="panel on" data-panel="setup">
     <form id="newEvent" class="card">
       <h3 id="newTitle">New tournament</h3>
       <div class="grid2">
@@ -64,12 +71,6 @@
           <button class="btn mini" id="teeBtn">Save first tee</button>
         </form>
       </details>
-      <div class="tabs" role="tablist">
-        <button role="tab" data-tab="setup" aria-selected="true">Steps</button>
-        <button role="tab" data-tab="entries" aria-selected="false">Entries</button>
-      </div>
-
-      <div class="panel on" data-panel="setup">
         <section class="step" data-step="1">
           <button type="button" class="stephead" aria-expanded="false">
             <span class="num">1</span><span class="title">Odds and Player Groupings</span><span class="sum"></span><span class="act"></span>
@@ -81,6 +82,11 @@
               <p class="emailnote" id="oddsNote" role="status"></p>
               <button class="btn go" id="oddsBtn" disabled>Save groups</button>
               <p class="note">Group 1 is the top 5 by odds. Groups 2 to 5 split the middle 17/23/28/32%. Group 6 is rank 120 and up.</p>
+            </div>
+            <div id="scheffler" class="hidden">
+              <label class="check"><input type="checkbox" id="schefflerOn"> Scheffler rule: nobody may pick one Group 1 golfer</label>
+              <select id="schefflerPick" class="hidden" aria-label="Golfer nobody may pick"></select>
+              <p class="note" id="schefflerNote" role="status"></p>
             </div>
             <div class="groups" id="groups"></div>
           </div>
@@ -108,6 +114,9 @@
           </button>
           <div class="stepbody">
             <p id="openHelp"></p>
+            <label for="welcome">Your message to players (optional): a welcome, house rules</label>
+            <textarea id="welcome" rows="4" maxlength="2000"></textarea>
+            <p class="note" id="welcomeNote" role="status">It appears in the invitation email, above the button.</p>
             <button type="button" class="btn gold go" id="invitesBtn" disabled>Send Email Invites</button>
             <button type="button" class="btn ghost mini" data-preview="invites">Preview this email</button>
           </div>
@@ -161,13 +170,30 @@
           <button type="button" class="linkbtn" id="previewBtn">Preview all three emails</button>
           <button type="button" class="linkbtn" id="cancelBtn">Cancel this pool</button>
         </div>
-      </div>
+    </div>
+    </div>
 
-      <div class="panel" data-panel="entries">
-        <p class="sub">An invitation is not an entry. People are in once they submit picks. Picks stay hidden until the lock.</p>
+    <div class="panel" data-panel="entries">
+      <p class="sub" id="noEntries">No pool is running.</p>
+      <div id="entriesPool" class="hidden">
+        <p class="sub">An invitation is not an entry. People are in once they submit picks. Picks stay hidden until the lock, except the one person you open to edit; they are emailed any change.</p>
         <div class="card scroll flush">
-          <table><thead><tr><th>Name</th><th>Email</th><th>Submitted</th><th>Status</th></tr></thead><tbody id="entryBody"></tbody></table>
+          <table><thead><tr><th>Name</th><th>Email</th><th>Submitted</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="entryBody"></tbody></table>
         </div>
+        <p class="emailnote" id="editNote" role="status"></p>
+        <form id="editForm" class="card hidden">
+          <h3 id="editTitle">Picks</h3>
+          <div id="editRows"></div>
+          <div class="row mt"><button class="btn gold" id="editSave">Save and email</button>
+          <button type="button" class="btn ghost" id="editCancel">Cancel</button></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="panel" data-panel="season">
+      <p class="sub">Every tournament with final standings saved, added up by name. A minus means they owe.</p>
+      <div class="card scroll flush">
+        <table><thead><tr><th>Name</th><th>Entries</th><th>Fees</th><th>Won</th><th>Net</th></tr></thead><tbody id="seasonBody"></tbody></table>
       </div>
     </div>
   </main>

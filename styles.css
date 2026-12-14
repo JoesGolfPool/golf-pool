@@ -291,3 +291,12 @@ input[readonly]#nm,input[readonly]#em{color:var(--mute)}
 .teebox{margin:0 0 14px}
 .teebox summary{cursor:pointer;color:var(--mute);font-size:13px}
 .teebox form{margin-top:10px}
+
+/* ---- Scheffler rule, season ---- */
+.groups li.out{color:var(--mute);text-decoration:line-through}
+.check{display:flex;gap:10px;align-items:center;margin:14px 0 8px;font-weight:600}
+.check input{width:22px;min-height:22px;height:22px;flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[data-panel=season] .scroll table{min-width:0}
+[data-panel=season] td.num,[data-panel=season] th:not(:first-child){text-align:right}
+[data-panel=season] td.neg{color:var(--flag)}

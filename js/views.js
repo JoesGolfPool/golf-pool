@@ -55,10 +55,10 @@ export function stepList({ stage, golfers, invitations, entries, pastLock = fals
   return { steps, current, canOpen: setup && grouped && invited && !pastLock, openHelp };
 }
 
-export const groupCards = golfers => GROUPS.map(g => {
+export const groupCards = (golfers, excluded) => GROUPS.map(g => {
   const list = golfers.filter(x => x.group_no === g);
   return `<div class="gcard"><h3>Group ${g} · ${list.length}</h3><ul>${
-    list.map(x => `<li>${esc(x.name)} · rank ${x.rank}</li>`).join('')}</ul></div>`;
+    list.map(x => `<li${x.id === excluded ? ' class="out"' : ''}>${esc(x.name)} · rank ${x.rank}</li>`).join('')}</ul></div>`;
 }).join('');
 
 const person = m => `<span class="pname">${esc(m.name)}<small>${esc(m.email)}</small></span>`;
@@ -91,7 +91,7 @@ export function waitingList(members, invitations, entries) {
       : '<span class="tiny">Not emailed yet</span>'}</li>`).join('') || `<li class="none">${esc("Everyone's picks are in.")}</li>`;
 }
 
-export function entryRows(members, invitations, entries, stage) {
+export function entryRows(members, invitations, entries, stage, changes = []) {
   const byId = new Map(members.map(m => [m.id, m]));
   const entered = new Map(entries.map(e => [e.invitation_id, e.submitted_at]));
   const when = t => new Date(t).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
@@ -100,17 +100,22 @@ export function entryRows(members, invitations, entries, stage) {
     .map(({ i, m }) => {
       const at = entered.get(i.id);
       const status = at ? 'Entered' : stage === 'locked' || stage === 'closed' ? 'Not in' : 'Invited';
+      // Newest first, so the first match is the latest change.
+      const latest = changes.find(c => c.invitation_id === i.id);
+      const actions = stage !== 'open' ? '' : `<button type="button" class="mv" data-edit="${esc(i.id)}" aria-label="${at ? 'Edit' : 'Enter'} ${esc(m.name)}'s picks">${at ? 'Edit' : 'Enter'} picks</button>`
+        + (latest && !latest.emailed_at ? ` <button type="button" class="mv" data-change="${esc(latest.id)}">Email the change</button>` : '');
       return `<tr><td>${esc(m.name)}</td><td>${esc(m.email)}</td><td>${at ? esc(when(at)) : 'Not yet'}</td>
-      <td><span class="pill${at ? '' : ' amber'}">${status}</span></td></tr>`;
-    }).join('') || '<tr><td colspan="4">Nobody is invited yet.</td></tr>';
+      <td><span class="pill${at ? '' : ' amber'}">${status}</span></td><td>${actions}</td></tr>`;
+    }).join('') || '<tr><td colspan="5">Nobody is invited yet.</td></tr>';
 }
 
 /* ---- Pick page ---- */
-export const pickRows = (golfers, picks) => GROUPS.map(g => `<div class="pick">
+export const pickRows = (golfers, picks, excluded) => GROUPS.map(g => `<div class="pick">
   <label class="g" for="g${g}">Group ${g}</label>
   <div><select class="pk" id="g${g}"><option value="">Choose a golfer</option>${
     golfers.filter(x => x.group === g).map(x =>
-      `<option value="${esc(x.id)}"${picks.includes(x.id) ? ' selected' : ''}>${esc(x.name)} (rank ${x.rank})</option>`).join('')
+      `<option value="${esc(x.id)}"${x.id === excluded ? ' disabled' : picks.includes(x.id) ? ' selected' : ''}>${esc(x.name)} (rank ${x.rank})${
+        x.id === excluded ? ' - not allowed' : ''}</option>`).join('')
   }</select></div></div>`).join('');
 
 /* ---- Leaderboard ---- */
@@ -218,3 +223,26 @@ export const lockNote = lock => Number.isNaN(lock?.getTime() ?? NaN) ? ''
 export const startNote = start => start
   ? `The tournament starts ${new Date(start).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}. Enter that day's first tee in your time.`
   : '';
+
+/* ---- Scheffler rule: one Group 1 golfer nobody may pick ---- */
+export function schefflerState(tournament, golfers, invitations) {
+  const top = golfers.filter(g => g.group_no === 1);
+  const chosen = top.find(g => g.id === tournament?.excluded_golfer_id);
+  const sent = invitations.some(i => i.sent_at);
+  return {
+    show: top.length > 0,
+    on: !!chosen,
+    // Players have been told, so a choice already made stays.
+    disabled: sent && !!chosen,
+    golfers: top,
+    chosen: chosen?.id ?? '',
+    note: chosen ? `${chosen.name} cannot be picked.${sent ? ' Invitations have gone out, so this is fixed.' : ''}` : '',
+  };
+}
+
+/* ---- Season ---- */
+export function seasonRows(people) {
+  const signedMoney = cents => (cents > 0 ? '+' : cents < 0 ? '-' : '') + money(Math.abs(cents));
+  return people.map(p => `<tr><td>${esc(p.name)}</td><td class="num">${p.events}</td><td class="num">${money(p.fees)}</td><td class="num">${money(p.won)}</td><td class="num${
+    p.net < 0 ? ' neg' : ''}">${signedMoney(p.net)}</td></tr>`).join('') || '<tr><td colspan="5">No finished tournaments yet.</td></tr>';
+}
