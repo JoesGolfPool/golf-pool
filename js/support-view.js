@@ -121,11 +121,16 @@ export function backlogRows(items, kind, { showFinished = false, now = new Date(
   return items.filter(i => i.kind === kind && (showFinished || !i.done_at)).map(i => {
     const state = stale(i, now) ? 'failed' : i.build_state;
     const isOpen = open !== null && String(open) === String(i.id);
-    const { line, more } = actions(i, state, isOpen, pending.has(String(i.id)));
+    const sending = pending.has(String(i.id));
+    const { line, more } = actions(i, state, isOpen, sending);
+    // A running build or deploy, or a click still on its way, shows in yellow with dots.
+    const sent = sending ? { build: 'building', deploy: 'deploying' }[pending.get?.(String(i.id))] ?? 'working' : null;
+    const live = i.done_at ? null : RUNNING.includes(state) ? state : sent;
+    const words = { building: 'Building', deploying: 'Deploying', working: 'Working' };
     const row = `<tr class="line" data-row="${i.id}">
     <td><button type="button" class="rowtoggle" data-row="${i.id}" aria-expanded="${isOpen}">${esc(i.title)}</button></td>
     <td class="by">${esc(i.submitted_by ?? '')}</td>
-    <td class="state${state === 'building' && !i.done_at ? ' building' : ''}">${status(i, state)}</td><td class="next">${line}</td></tr>`;
+    <td class="state${live ? ` ${live}` : ''}">${live ? words[live] : status(i, state)}</td><td class="next">${line}</td></tr>`;
     if (!isOpen) return row;
     const notes = editing === i.id
       ? `<textarea rows="4" data-text="${i.id}" aria-label="Notes">${esc(i.notes)}</textarea><div class="row">${button('save', i.id, 'Save notes', { main: true })}</div>`

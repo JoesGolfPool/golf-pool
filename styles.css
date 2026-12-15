@@ -333,8 +333,8 @@ ul.entries .entry .row{flex-wrap:wrap;margin-top:8px}
 ul.entries .btn:disabled,.backlog .btn:disabled{opacity:.4;cursor:default}
 .build-note{white-space:pre-line}
 /* A running build shows in yellow with trailing dots. */
-.backlog td.state.building{color:var(--accent-text)}
-.backlog td.state.building::after{content:" ...."}
+.backlog td.state.building,.backlog td.state.deploying,.backlog td.state.working{color:#FACC15}
+.backlog td.state.building::after,.backlog td.state.deploying::after,.backlog td.state.working::after{content:" ...."}
 ul.entries textarea,.backlog textarea{width:100%}
 /* The backlog: one line each; a tapped row shows the rest underneath. */
 .backlog{table-layout:fixed}

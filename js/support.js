@@ -7,7 +7,7 @@ import { healthRows, healthList, errorRows, backlogRows, backlogKind, busy, coun
 
 export function initSupport({ db, call, getTournament }) {
   let errors = [], items = [], section = null, ready = false, editing = null, openRow = null;
-  const pending = new Set();
+  const pending = new Map();
 
   function draw() {
     const n = counts(errors, items);
@@ -97,7 +97,7 @@ export function initSupport({ db, call, getTournament }) {
   // The squash function starts the work on GitHub; the row is read again to see how it went.
   // The row greys out at once, so a click is seen to have gone through.
   async function squash(action, id) {
-    pending.add(String(id));
+    pending.set(String(id), action);
     draw();
     try { await send(action, id); } finally { pending.delete(String(id)); await refresh(); }
   }
