@@ -238,6 +238,8 @@
       <section class="hidden" data-section="bugs">
         <form id="bugForm" class="card">
           <label for="bugTitle">Bug</label><input id="bugTitle" maxlength="200" autocomplete="off">
+          <label for="bugPriority">Priority</label>
+          <select id="bugPriority"><option>Low</option><option selected>Medium</option><option>High</option></select>
           <label for="bugNotes">Notes</label><textarea id="bugNotes" rows="3"></textarea>
           <button class="btn mini">Add bug</button>
         </form>
@@ -245,6 +247,8 @@
       <section class="hidden" data-section="ideas">
         <form id="ideaForm" class="card">
           <label for="ideaTitle">Enhancement</label><input id="ideaTitle" maxlength="200" autocomplete="off">
+          <label for="ideaPriority">Priority</label>
+          <select id="ideaPriority"><option>Low</option><option selected>Medium</option><option>High</option></select>
           <label for="ideaNotes">Notes</label><textarea id="ideaNotes" rows="3"></textarea>
           <button class="btn mini">Add idea</button>
         </form>

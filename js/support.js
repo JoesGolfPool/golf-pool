@@ -168,7 +168,7 @@ export function initSupport({ db, call, getTournament }) {
       event.preventDefault();
       const title = $(`#${kind}Title`).value.trim();
       if (!title) return toast('Give it a title.');
-      if (await save(db.from('support_items').insert({ kind, title, notes: $(`#${kind}Notes`).value.trim() }))) event.target.reset();
+      if (await save(db.from('support_items').insert({ kind, title, priority: $(`#${kind}Priority`).value, notes: $(`#${kind}Notes`).value.trim() }))) event.target.reset();
     });
   }
 

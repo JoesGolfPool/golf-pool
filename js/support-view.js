@@ -128,7 +128,7 @@ export function backlogRows(items, kind, { showFinished = false, now = new Date(
     const live = i.done_at ? null : RUNNING.includes(state) ? state : sent;
     const words = { building: 'Building', deploying: 'Deploying', working: 'Working' };
     const row = `<tr class="line" data-row="${i.id}">
-    <td><button type="button" class="rowtoggle" data-row="${i.id}" aria-expanded="${isOpen}">${esc(i.title)}</button></td>
+    <td><button type="button" class="rowtoggle" data-row="${i.id}" aria-expanded="${isOpen}">${esc(i.title)}</button> <span class="note priority">${esc(i.priority ?? 'Medium')}</span></td>
     <td class="by">${esc(i.submitted_by ?? '')}</td>
     <td class="state${live ? ` ${live}` : ''}">${live ? words[live] : status(i, state)}</td><td class="next">${line}</td></tr>`;
     if (!isOpen) return row;
