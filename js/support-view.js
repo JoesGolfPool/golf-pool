@@ -125,7 +125,7 @@ export function backlogRows(items, kind, { showFinished = false, now = new Date(
     const row = `<tr class="line" data-row="${i.id}">
     <td><button type="button" class="rowtoggle" data-row="${i.id}" aria-expanded="${isOpen}">${esc(i.title)}</button></td>
     <td class="by">${esc(i.submitted_by ?? '')}</td>
-    <td class="state">${status(i, state)}</td><td class="next">${line}</td></tr>`;
+    <td class="state${state === 'building' && !i.done_at ? ' building' : ''}">${status(i, state)}</td><td class="next">${line}</td></tr>`;
     if (!isOpen) return row;
     const notes = editing === i.id
       ? `<textarea rows="4" data-text="${i.id}" aria-label="Notes">${esc(i.notes)}</textarea><div class="row">${button('save', i.id, 'Save notes', { main: true })}</div>`

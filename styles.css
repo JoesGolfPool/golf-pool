@@ -320,6 +320,9 @@ ul.entries pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin
 ul.entries .entry .row{flex-wrap:wrap;margin-top:8px}
 ul.entries .btn:disabled,.backlog .btn:disabled{opacity:.4;cursor:default}
 .build-note{white-space:pre-line}
+/* A running build shows in yellow with trailing dots. */
+.backlog td.state.building{color:var(--gold)}
+.backlog td.state.building::after{content:" ...."}
 ul.entries textarea,.backlog textarea{width:100%}
 /* The backlog: one line each; a tapped row shows the rest underneath. */
 .backlog{table-layout:fixed}
