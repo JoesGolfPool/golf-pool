@@ -207,11 +207,11 @@ export function boardTable({ rows, best }) {
   // Before there are scores the Pay cell is blank; after, a dash means no payout.
   const payCell = pay => pay === undefined ? '<td class="num pay"></td>'
     : pay ? `<td class="num pay">${money(pay)}</td>` : '<td class="num pay none">\u2014</td>';
-  const row = (cls, pos, name, lines, total, pay, saved) =>
-    `<tr class="${cls}" data-name="${esc(name.toLowerCase())}"><td class="ent"><span class="place">${pos}</span>${esc(name)}${saved ? `<span class="when">${savedLine(saved)}</span>` : ''}</td><td class="num tot">${total}</td>${payCell(pay)}${cells(lines)}</tr>`;
+  const row = (cls, pos, name, lines, total, pay) =>
+    `<tr class="${cls}" data-name="${esc(name.toLowerCase())}"><td class="ent"><span class="place">${pos}</span>${esc(name)}</td><td class="num tot">${total}</td>${payCell(pay)}${cells(lines)}</tr>`;
   return `<div class="tablewrap"><table class="board"><thead><tr>${head.map(([h, cls]) => `<th${cls ? ` class="${cls}"` : ''}>${h}</th>`).join('')}</tr></thead><tbody>${
     best ? row('best', '', 'Best picks', best.lines, best.total) : ''}${
-    rows.map(r => row(r.pos === 1 ? 'lead' : '', r.pos, r.name, r.lines, r.total, r.pay, r.saved)).join('')}</tbody></table></div>`;
+    rows.map(r => row(r.pos === 1 ? 'lead' : '', r.pos, r.name, r.lines, r.total, r.pay)).join('')}</tbody></table></div>`;
 }
 
 // The Phone tab is the tap-to-open list; the Desktop tab is the wide table.
