@@ -98,30 +98,30 @@ export const startOverWarning = i => isBuilt(i.build_state)
   ? 'Start over? This throws away the built change and builds again. Any database step may change.' : '';
 
 // One button on the closed line (the next thing to do); the rest wait inside the opened row.
-function actions(i, state, isOpen) {
-  if (i.done_at) return { line: button('toggle', i.id, 'Reopen'), more: '' };
-  const running = state === 'building' || state === 'deploying';
+function actions(i, state, isOpen, sending) {
+  if (i.done_at) return { line: button('toggle', i.id, 'Reopen', { disabled: sending }), more: '' };
+  const running = state === 'building' || state === 'deploying' || sending;
   const look = state === 'step' || state === 'no_fix' || state === 'failed';
   const next = running || look ? null : state === 'ready' ? 'deploy' : 'build';
   const built = isBuilt(state);
   const label = built ? 'Start over' : i.kind === 'bug' ? 'Verify and Build' : 'Build';
   const build = button('build', i.id, label, { disabled: running, main: next === 'build' });
-  const deploy = button('deploy', i.id, 'Deploy', { disabled: state !== 'ready', main: next === 'deploy' });
+  const deploy = button('deploy', i.id, 'Deploy', { disabled: state !== 'ready' || sending, main: next === 'deploy' });
   const see = look && !isOpen ? button('row', i.id, state === 'step' ? 'See steps' : 'See why') : '';
   return {
     line: next === 'build' ? build : next === 'deploy' ? deploy : see,
     // Start over goes last, so it does not read as the next step.
     more: (next === 'build' || built ? '' : build) + (next === 'deploy' ? '' : deploy)
-      + button('notes', i.id, 'Edit notes') + button('toggle', i.id, `Mark ${KINDS[i.kind].finish}`) + (built ? build : ''),
+      + button('notes', i.id, 'Edit notes') + button('toggle', i.id, `Mark ${KINDS[i.kind].finish}`, { disabled: sending }) + (built ? build : ''),
   };
 }
 
 // Table rows for one kind. "open" is the row showing its details, "editing" the one whose notes are open.
-export function backlogRows(items, kind, { showFinished = false, now = new Date(), editing = null, open = null } = {}) {
+export function backlogRows(items, kind, { showFinished = false, now = new Date(), editing = null, open = null, pending = new Set() } = {}) {
   return items.filter(i => i.kind === kind && (showFinished || !i.done_at)).map(i => {
     const state = stale(i, now) ? 'failed' : i.build_state;
     const isOpen = open !== null && String(open) === String(i.id);
-    const { line, more } = actions(i, state, isOpen);
+    const { line, more } = actions(i, state, isOpen, pending.has(String(i.id)));
     const row = `<tr class="line" data-row="${i.id}">
     <td><button type="button" class="rowtoggle" data-row="${i.id}" aria-expanded="${isOpen}">${esc(i.title)}</button></td>
     <td class="by">${esc(i.submitted_by ?? '')}</td>

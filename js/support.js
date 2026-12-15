@@ -7,6 +7,7 @@ import { healthRows, healthList, errorRows, backlogRows, backlogKind, busy, coun
 
 export function initSupport({ db, call, getTournament }) {
   let errors = [], items = [], section = null, ready = false, editing = null, openRow = null;
+  const pending = new Set();
 
   function draw() {
     const n = counts(errors, items);
@@ -18,7 +19,7 @@ export function initSupport({ db, call, getTournament }) {
     if (!kind) return;
     $('#backlogTitle').textContent = kind === 'bug' ? 'Bug backlog' : 'Enhancement backlog';
     $('#backlogWhat').textContent = kind === 'bug' ? 'Bug' : 'Enhancement';
-    $('#backlog').innerHTML = backlogRows(items, kind, { showFinished: $('#backlogDone').checked, editing, open: openRow });
+    $('#backlog').innerHTML = backlogRows(items, kind, { showFinished: $('#backlogDone').checked, editing, open: openRow, pending });
   }
 
   function open(name) {
@@ -94,14 +95,19 @@ export function initSupport({ db, call, getTournament }) {
   $('#healthAgain').addEventListener('click', check);
   $('#backlogDone').addEventListener('change', draw);
   // The squash function starts the work on GitHub; the row is read again to see how it went.
+  // The row greys out at once, so a click is seen to have gone through.
   async function squash(action, id) {
+    pending.add(String(id));
+    draw();
+    try { await send(action, id); } finally { pending.delete(String(id)); await refresh(); }
+  }
+  async function send(action, id) {
     const { error } = await db.functions.invoke('squash', { body: { action, id } });
     if (error) {
       const said = await error.context?.json?.().then(b => b.error, () => null);
       console.warn(error.message);
       toast(said ? `Not done: ${said}.` : 'Not done. Try again.');
     }
-    await refresh();
   }
 
   const inPlay = () => {
