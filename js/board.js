@@ -2,7 +2,7 @@ import { $, $$, show, publicClient, ask } from './dom.js';
 import { report } from './report.js';
 import { FEED } from './config.js';
 import { readFeed, buildBoard, findEvent, boardView, roundsPlayed, onReturn, isPoolId, tourFeed } from './logic.js';
-import { money, pickIdFrom, boardFor, paidText } from './views.js';
+import { money, pickIdFrom, boardFor, paidText, payShown } from './views.js';
 
 const db = publicClient();
 const id = pickIdFrom(location.hash, 't');
@@ -37,7 +37,7 @@ function draw() {
   if (!board) return;
   // The table needs the full page width; the list reads better narrow.
   $('.frame').classList.toggle('wide', view !== 'desktop');
-  $('#boardList').innerHTML = boardFor(view, board, key => open.has(key));
+  $('#boardList').innerHTML = boardFor(view, board, key => open.has(key), payShown(day));
   filter();
 }
 

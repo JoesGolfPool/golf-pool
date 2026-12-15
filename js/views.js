@@ -197,9 +197,13 @@ const UNTIL = 'You can change them until the Admin locks in the picks.';
 export const pickNotes = { sent: `Picks sent. ${UNTIL}`, back: `Your picks are in. ${UNTIL}` };
 
 // The same board as a grid: one row per entrant, golfer and points for every group.
-export function boardTable({ rows, best }) {
-  // Numbers sit right over their right-aligned figures; names sit left.
-  const head = [['Entrant', ''], ['Total', 'num'], ['Pay', 'num'], ...GROUPS.flatMap(g => [[`Group ${g}`, ''], ['Pts', 'num']])];
+// Payouts are only final when play ends, so the table shows them from the last round.
+export const payShown = day => day >= 4;
+
+export function boardTable({ rows, best }, showPay = true) {
+  // Numbers sit right over their right-aligned figures; names sit left. The Entrant header
+  // carries the same-width slot as the position numbers so it starts where the names start.
+  const head = [['<span class="place">#</span>Entrant', ''], ['Total', 'num'], ...(showPay ? [['Pay', 'num']] : []), ...GROUPS.flatMap(g => [[`Group ${g}`, ''], ['Pts', 'num']])];
   const cells = lines => lines.map(l => {
     const mc = l.mc ? ' mc' : '';
     return `<td class="grp${mc}" title="${esc(l.name)}">${esc(l.name)}</td><td class="num pts${l.pts < 0 ? ' neg' : ''}${mc}">${signed(l.pts)}</td>`;
@@ -208,14 +212,14 @@ export function boardTable({ rows, best }) {
   const payCell = pay => pay === undefined ? '<td class="num pay"></td>'
     : pay ? `<td class="num pay">${money(pay)}</td>` : '<td class="num pay none">\u2014</td>';
   const row = (cls, pos, name, lines, total, pay) =>
-    `<tr class="${cls}" data-name="${esc(name.toLowerCase())}"><td class="ent"><span class="place">${pos}</span>${esc(name)}</td><td class="num tot">${total}</td>${payCell(pay)}${cells(lines)}</tr>`;
+    `<tr class="${cls}" data-name="${esc(name.toLowerCase())}"><td class="ent"><span class="place">${pos}</span>${esc(name)}</td><td class="num tot">${total}</td>${showPay ? payCell(pay) : ''}${cells(lines)}</tr>`;
   return `<div class="tablewrap"><table class="board"><thead><tr>${head.map(([h, cls]) => `<th${cls ? ` class="${cls}"` : ''}>${h}</th>`).join('')}</tr></thead><tbody>${
     best ? row('best', '', 'Best picks', best.lines, best.total) : ''}${
     rows.map(r => row(r.pos === 1 ? 'lead' : '', r.pos, r.name, r.lines, r.total, r.pay)).join('')}</tbody></table></div>`;
 }
 
 // The Phone tab is the tap-to-open list; the Desktop tab is the wide table.
-export const boardFor = (view, board, isOpen) => view === 'phone' ? boardList(board, isOpen) : boardTable(board);
+export const boardFor = (view, board, isOpen, showPay = true) => view === 'phone' ? boardList(board, isOpen) : boardTable(board, showPay);
 
 export const resultsQuestion = (count, warnings = []) =>
   `Email the final results and payouts to ${count} ${count === 1 ? 'entrant' : 'entrants'} from your Gmail?`
