@@ -117,16 +117,17 @@ export function backlogRows(items, kind, { showFinished = false, now = new Date(
     const { line, more } = actions(i, state, isOpen);
     const row = `<tr class="line" data-row="${i.id}">
     <td><button type="button" class="rowtoggle" data-row="${i.id}" aria-expanded="${isOpen}">${esc(i.title)}</button></td>
+    <td class="by">${esc(i.submitted_by ?? '')}</td>
     <td class="state">${status(i, state)}</td><td class="next">${line}</td></tr>`;
     if (!isOpen) return row;
     const notes = editing === i.id
       ? `<textarea rows="4" data-text="${i.id}" aria-label="Notes">${esc(i.notes)}</textarea><div class="row">${button('save', i.id, 'Save notes', { main: true })}</div>`
       : i.notes ? `<p class="note build-note">${esc(i.notes)}</p>` : '';
-    return `${row}<tr class="more"><td colspan="3">
+    return `${row}<tr class="more"><td colspan="4">
     ${notes}
     ${i.done_at ? '' : progress(i, state)}
     <div class="row">${more}</div></td></tr>`;
-  }).join('') || `<tr><td colspan="3" class="note">No ${KINDS[kind].many} in the backlog.</td></tr>`;
+  }).join('') || `<tr><td colspan="4" class="note">No ${KINDS[kind].many} in the backlog.</td></tr>`;
 }
 
 export const backlogKind = section => ({ bugs: 'bug', ideas: 'idea' })[section] ?? null;
