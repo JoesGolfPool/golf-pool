@@ -9,6 +9,10 @@ on:
         description: Redeploy even if every file is fine
         type: boolean
         default: false
+      fail:
+        description: Fail on purpose, to prove the email arrives
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,3 +35,4 @@ jobs:
           SITE_URL: https://joesgolfpool.github.io/golf-pool
           GITHUB_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
+          FAIL: ${{ inputs.fail }}

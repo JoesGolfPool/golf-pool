@@ -33,6 +33,13 @@ export const healthList = rows => rows.map(r =>
 
 /* ---- Alerts ---- */
 const openErrors = errors => errors.filter(e => !e.dismissed_at);
+// null while unknown, for example before the send function has been updated.
+export function alertNote(info) {
+  if (!info) return '';
+  if (!info.ready) return 'Alerts cannot be emailed: Gmail is not connected, or Google no longer accepts the permission. Use Allow automatic sending on the Steps tab.';
+  if (!info.to?.length) return 'Alerts cannot be emailed: no admin has an email address.';
+  return `New errors are emailed to ${info.to.join(', ')}.`;
+}
 export function errorRows(errors) {
   const open = openErrors(errors);
   // The pages stop being recorded at 150 open errors (010_support.sql).

@@ -3,7 +3,7 @@
 import { $, $$, show, ask, toast } from './dom.js';
 import { findEvent, tourFeed } from './logic.js';
 import { FEED } from './config.js';
-import { healthRows, healthList, errorRows, backlogRows, backlogKind, busy, counts } from './support-view.js';
+import { healthRows, healthList, errorRows, backlogRows, backlogKind, busy, counts, alertNote } from './support-view.js';
 
 export function initSupport({ db, call, getTournament }) {
   let errors = [], items = [], section = null, ready = false, editing = null, openRow = null;
@@ -70,6 +70,7 @@ export function initSupport({ db, call, getTournament }) {
     ]);
     const gmail = status?.connected ? await call({ action: 'check' }).then(r => r.alive, () => null) : null;
     $('#healthList').innerHTML = healthList(healthRows({ database, fn, status, gmail, scores: feed }));
+    $('#alertWho').textContent = alertNote(await call({ action: 'alerts' }).catch(() => null));
   }
 
   // Each change is saved, then the lists are read again.

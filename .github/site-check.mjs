@@ -1,7 +1,8 @@
-// Redeploys the site when GitHub Pages serves a published file as empty or missing.
+// Redeploys the site when GitHub Pages serves a published file as empty or missing, and fails the
+// job (which GitHub emails about) when the database, send function or timer stops answering.
 // Runs from .github/workflows/site-check.yml in the public site repo; a copy lives there as .github/site-check.mjs.
 import { execFileSync } from 'node:child_process';
-import { statSync } from 'node:fs';
+import { statSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 // Each encoding is cached separately, and one can be empty while the other is fine.
@@ -35,8 +36,37 @@ export async function runCheck({ files, base, fetchFn = fetch, redeploy, force =
   return bad;
 }
 
+export function readConfig(text) {
+  const read = name => text.match(new RegExp(`${name} = '([^']+)'`))?.[1];
+  const found = { supabaseUrl: read('SUPABASE_URL'), key: read('SUPABASE_KEY') };
+  if (!found.supabaseUrl || !found.key) throw new Error('js/config.js has no server address or key');
+  return found;
+}
+
+// The one check that does not depend on the app's own email working.
+export async function checkHealth({ supabaseUrl, key, fetchFn = fetch, fail = false }) {
+  const problems = fail ? ['Test failure asked for from the Actions tab.'] : [];
+  const ask = (path, options) => fetchFn(`${supabaseUrl}${path}`, { ...options, signal: AbortSignal.timeout(20000) });
+  try {
+    const res = await ask('/functions/v1/send-email', { method: 'OPTIONS' });
+    if (res.status !== 200) problems.push(`The send function answered ${res.status}.`);
+  } catch {
+    problems.push('The send function did not answer.');
+  }
+  try {
+    const res = await ask('/rest/v1/rpc/public_health', {
+      method: 'POST', headers: { apikey: key, 'content-type': 'application/json' }, body: '{}',
+    });
+    if (res.status !== 200) problems.push(`The database answered ${res.status}.`);
+    else if ((await res.json()).timer !== true) problems.push('The timer has not run in the last hour.');
+  } catch {
+    problems.push('The database did not answer.');
+  }
+  return problems;
+}
+
 async function main() {
-  const { SITE_URL, GITHUB_REPOSITORY, GITHUB_TOKEN, FORCE } = process.env;
+  const { SITE_URL, GITHUB_REPOSITORY, GITHUB_TOKEN, FORCE, FAIL } = process.env;
   const files = execFileSync('git', ['ls-files'], { encoding: 'utf8' })
     .split('\n')
     .filter((p) => p && !p.split('/').some((part) => part.startsWith('.')))
@@ -49,6 +79,11 @@ async function main() {
     if (!res.ok) throw new Error(`Redeploy request failed: ${res.status} ${await res.text()}`);
   };
   await runCheck({ files, base: SITE_URL, redeploy, force: FORCE === 'true' });
+  // After the file check, so a broken server never stops a redeploy.
+  const problems = await checkHealth({ ...readConfig(readFileSync('js/config.js', 'utf8')), fail: FAIL === 'true' });
+  for (const problem of problems) console.log(`::error::${problem}`);
+  if (problems.length) process.exitCode = 1;
+  else console.log('The server and timer are answering.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
