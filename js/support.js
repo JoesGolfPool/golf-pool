@@ -3,7 +3,7 @@
 import { $, $$, show, ask, toast } from './dom.js';
 import { findEvent, tourFeed } from './logic.js';
 import { FEED } from './config.js';
-import { healthRows, healthList, errorRows, backlogRows, backlogKind, busy, counts, alertNote } from './support-view.js';
+import { healthRows, healthList, errorRows, backlogRows, backlogKind, busy, counts, alertNote, startOverWarning } from './support-view.js';
 
 export function initSupport({ db, call, getTournament }) {
   let errors = [], items = [], section = null, ready = false, editing = null, openRow = null;
@@ -112,7 +112,11 @@ export function initSupport({ db, call, getTournament }) {
   $('#backlog').addEventListener('click', async event => {
     const { build, deploy, step, copy, notes, save: saved, toggle, row } = event.target.closest('button, tr[data-row]')?.dataset ?? {};
     const find = id => items.find(i => String(i.id) === id);
-    if (build) return squash('build', find(build).id);
+    if (build) {
+      const item = find(build), warning = startOverWarning(item);
+      if (warning && !confirm(warning)) return;
+      return squash('build', item.id);
+    }
     if (deploy) {
       const warning = inPlay() ? 'A tournament is in play. ' : '';
       if (confirm(`${warning}Deploy this to the live site?`)) await squash('deploy', find(deploy).id);

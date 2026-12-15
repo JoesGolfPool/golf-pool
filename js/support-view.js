@@ -92,20 +92,27 @@ function status(i, state) {
   return `${STATUS[state] ?? 'New'}${unsure ? `, ${unsure}` : ''}`;
 }
 
+// Built and waiting: building again replaces what is there.
+const isBuilt = state => state === 'ready' || state === 'step';
+export const startOverWarning = i => isBuilt(i.build_state)
+  ? 'Start over? This throws away the built change and builds again. Any database step may change.' : '';
+
 // One button on the closed line (the next thing to do); the rest wait inside the opened row.
 function actions(i, state, isOpen) {
   if (i.done_at) return { line: button('toggle', i.id, 'Reopen'), more: '' };
   const running = state === 'building' || state === 'deploying';
   const look = state === 'step' || state === 'no_fix' || state === 'failed';
   const next = running || look ? null : state === 'ready' ? 'deploy' : 'build';
-  const label = state === 'ready' || state === 'step' ? 'Build again' : i.kind === 'bug' ? 'Verify and Build' : 'Build';
+  const built = isBuilt(state);
+  const label = built ? 'Start over' : i.kind === 'bug' ? 'Verify and Build' : 'Build';
   const build = button('build', i.id, label, { disabled: running, main: next === 'build' });
   const deploy = button('deploy', i.id, 'Deploy', { disabled: state !== 'ready', main: next === 'deploy' });
   const see = look && !isOpen ? button('row', i.id, state === 'step' ? 'See steps' : 'See why') : '';
   return {
     line: next === 'build' ? build : next === 'deploy' ? deploy : see,
-    more: (next === 'build' ? '' : build) + (next === 'deploy' ? '' : deploy)
-      + button('notes', i.id, 'Edit notes') + button('toggle', i.id, `Mark ${KINDS[i.kind].finish}`),
+    // Start over goes last, so it does not read as the next step.
+    more: (next === 'build' || built ? '' : build) + (next === 'deploy' ? '' : deploy)
+      + button('notes', i.id, 'Edit notes') + button('toggle', i.id, `Mark ${KINDS[i.kind].finish}`) + (built ? build : ''),
   };
 }
 
