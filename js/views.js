@@ -198,16 +198,20 @@ export const pickNotes = { sent: `Picks sent. ${UNTIL}`, back: `Your picks are i
 
 // The same board as a grid: one row per entrant, golfer and points for every group.
 export function boardTable({ rows, best }) {
-  const head = ['Entrant', 'Total', 'Pay', ...GROUPS.flatMap(g => [`Group ${g}`, 'Pts'])];
+  // Numbers sit right over their right-aligned figures; names sit left.
+  const head = [['Entrant', ''], ['Total', 'num'], ['Pay', 'num'], ...GROUPS.flatMap(g => [[`Group ${g}`, ''], ['Pts', 'num']])];
   const cells = lines => lines.map(l => {
     const mc = l.mc ? ' mc' : '';
-    return `<td class="grp${mc}">${esc(l.name)}</td><td class="num pts${l.pts < 0 ? ' neg' : ''}${mc}">${signed(l.pts)}</td>`;
+    return `<td class="grp${mc}" title="${esc(l.name)}">${esc(l.name)}</td><td class="num pts${l.pts < 0 ? ' neg' : ''}${mc}">${signed(l.pts)}</td>`;
   }).join('');
-  const row = (cls, name, lines, total, pay, saved) =>
-    `<tr class="${cls}" data-name="${esc(name.toLowerCase())}"><td class="ent">${esc(name)}${saved ? `<span class="when">${savedLine(saved)}</span>` : ''}</td><td class="num tot">${total}</td><td class="num">${pay ? money(pay) : ''}</td>${cells(lines)}</tr>`;
-  return `<div class="tablewrap"><table class="board"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
-    best ? row('best', 'Best picks', best.lines, best.total) : ''}${
-    rows.map(r => row(r.pos === 1 ? 'lead' : '', r.name, r.lines, r.total, r.pay, r.saved)).join('')}</tbody></table></div>`;
+  // Before there are scores the Pay cell is blank; after, a dash means no payout.
+  const payCell = pay => pay === undefined ? '<td class="num pay"></td>'
+    : pay ? `<td class="num pay">${money(pay)}</td>` : '<td class="num pay none">\u2014</td>';
+  const row = (cls, pos, name, lines, total, pay, saved) =>
+    `<tr class="${cls}" data-name="${esc(name.toLowerCase())}"><td class="ent"><span class="rank">${pos}</span>${esc(name)}${saved ? `<span class="when">${savedLine(saved)}</span>` : ''}</td><td class="num tot">${total}</td>${payCell(pay)}${cells(lines)}</tr>`;
+  return `<div class="tablewrap"><table class="board"><thead><tr>${head.map(([h, cls]) => `<th${cls ? ` class="${cls}"` : ''}>${h}</th>`).join('')}</tr></thead><tbody>${
+    best ? row('best', '', 'Best picks', best.lines, best.total) : ''}${
+    rows.map(r => row(r.pos === 1 ? 'lead' : '', r.pos, r.name, r.lines, r.total, r.pay, r.saved)).join('')}</tbody></table></div>`;
 }
 
 // The Phone tab is the tap-to-open list; the Desktop tab is the wide table.
