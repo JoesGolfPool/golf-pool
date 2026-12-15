@@ -3,7 +3,7 @@ import { report, unexplained } from './report.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
 import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally, TOURS, eventKey, tourOf, tourFeed, upcomingEvents, defaultZone, suggestedTee } from './logic.js';
-import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pickRows, autoStatusText } from './views.js';
+import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pastList, pastByYear, pickRows, autoStatusText } from './views.js';
 import { initSupport } from './support.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
@@ -33,7 +33,7 @@ async function load() {
       id ? ask(db.from('golfers').select('id, name, group_no, rank').eq('tournament_id', id).order('rank').order('name')) : [],
       id ? ask(db.from('pick_changes').select('id, invitation_id, emailed_at, invitations!inner(tournament_id)')
         .eq('invitations.tournament_id', id).order('changed_at', { ascending: false })) : [],
-      ask(db.from('tournaments').select('entry_fee_cents, final_results').not('final_results', 'is', null)),
+      ask(db.from('tournaments').select('id, name, first_tee, ends_on, entry_fee_cents, final_results').not('final_results', 'is', null)),
     ]);
     Object.assign(state, { tournament, members, invitations, entries, golfers, changes, season, results: null, board: null, warnings: [] });
     render();
@@ -130,6 +130,7 @@ function render() {
   show($('#entriesPool'), active);
   show($('#noEntries'), !active);
   $('#seasonBody').innerHTML = seasonRows(seasonTally(state.season));
+  $('#pastList').innerHTML = pastList(pastByYear(state.season));
   if (now !== 'open') closeEditor();
   show($('#boardLink'), locked);
   show($('#cancelBtn'), now === 'setup' || now === 'open');

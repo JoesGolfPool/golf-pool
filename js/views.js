@@ -249,6 +249,32 @@ export function seasonRows(people) {
     p.net < 0 ? ' neg' : ''}">${signedMoney(p.net)}</td></tr>`).join('') || '<tr><td colspan="5">No finished tournaments yet.</td></tr>';
 }
 
+/* ---- Past tournaments ---- */
+// ends_on is the scheduled last day; an older pool without one shows its first day.
+const shortDay = at => new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+// Those with final standings, by the year of the first tee, newest first.
+export function pastByYear(tournaments) {
+  const years = new Map();
+  for (const t of tournaments.filter(t => t.final_results?.rows?.length)
+    .sort((a, b) => new Date(b.first_tee) - new Date(a.first_tee))) {
+    const year = new Date(t.first_tee).getUTCFullYear();
+    if (!years.has(year)) years.set(year, []);
+    years.get(year).push(t);
+  }
+  return [...years].map(([year, list]) => ({ year, tournaments: list }));
+}
+
+export function pastList(years) {
+  const one = t => `<details class="card past"><summary><b>${esc(t.name)}</b><span>${shortDay(t.ends_on ?? t.first_tee)}</span></summary>`
+    + '<table><thead><tr><th class="num">Pos</th><th>Name</th><th class="num">Points</th><th class="num">Payout</th></tr></thead><tbody>'
+    + t.final_results.rows.map(r => `<tr><td class="num">${esc(r.pos)}</td><td>${esc(r.name)}</td><td class="num">${esc(r.total)}</td><td class="num">${
+      r.pay ? money(r.pay) : '\u2014'}</td></tr>`).join('')
+    + `</tbody></table><a href="board.html#t=${encodeURIComponent(t.id)}">Open the full leaderboard</a></details>`;
+  return years.map(y => `<h3>${y.year}</h3>${y.tournaments.map(one).join('')}`).join('')
+    || '<p class="note">No finished tournaments yet.</p>';
+}
+
 /* ---- Automatic emails ---- */
 const clockTime = at => new Date(at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 export function autoStatusText(status, now = new Date()) {

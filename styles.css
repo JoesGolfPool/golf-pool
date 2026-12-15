@@ -344,3 +344,12 @@ ul.entries textarea,.backlog textarea{width:100%}
   .backlog tr.line td{border:0;padding:4px 0}
   .backlog tr.line td:first-child{width:100%}
 }
+
+/* Past tournaments */
+[data-panel=past] h3{margin:22px 0 10px}
+.past summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px}
+.past summary:before{content:"+";color:var(--green);font-weight:700}
+.past[open] summary:before{content:"\2212"}
+.past summary span{margin-left:auto;color:var(--mute);font-size:14px;white-space:nowrap}
+.past a{display:inline-block;margin-top:12px}
+[data-panel=past] td.num,[data-panel=past] th.num{text-align:right}

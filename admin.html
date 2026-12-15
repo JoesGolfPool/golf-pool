@@ -46,6 +46,7 @@
       <button role="tab" data-tab="setup" aria-selected="true">Steps</button>
       <button role="tab" data-tab="entries" aria-selected="false">Entries</button>
       <button role="tab" data-tab="season" aria-selected="false">Season</button>
+      <button role="tab" data-tab="past" aria-selected="false">Past</button>
       <button role="tab" data-tab="support" aria-selected="false">Support<span id="supportCount"></span></button>
     </div>
 
@@ -209,6 +210,10 @@
       <div class="card scroll flush">
         <table><thead><tr><th>Name</th><th>Entries</th><th>Fees</th><th>Won</th><th>Net</th></tr></thead><tbody id="seasonBody"></tbody></table>
       </div>
+    </div>
+    <div class="panel" data-panel="past">
+      <p class="sub">Final standings of every finished tournament, newest first. Tap one to open it.</p>
+      <div id="pastList"></div>
     </div>
     <div class="panel" data-panel="support">
       <p class="sub hidden" id="supportOff">Support is not set up on the server yet.</p>
