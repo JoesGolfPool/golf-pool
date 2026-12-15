@@ -137,32 +137,56 @@ export function scoreGolfer({ rank, place, tied = 1, cut = false, fieldSize, mis
 }
 
 /* ---- Payouts ---- */
-// Places 1-7 share what is left after last place gets half the entry fee back.
-// With fewer than 8 entrants, the places that exist share it all in the same proportions.
-const SHARES = [37, 25, 15, 10, 6, 4, 3];
+// Weights for 1st to 9th. Only as many as are paid, scaled to share out what there is.
+const WEIGHTS = [38, 23, 17, 9, 6, 4, 3, 2, 1];
+const added = list => list.reduce((a, b) => a + b, 0);
+const wholeDollars = cents => Math.round(cents / 100) * 100;
+
+// How many places win money, not counting last, and whether last gets money back.
+export const paidPlaces = n => ({
+  places: Math.min(WEIGHTS.length, Math.ceil(n * 18 / 100)),
+  // Money for last, and the set amount for the lowest paid place, start with the 11th entry.
+  last: n > 10,
+});
+
+// What each finishing position pays, before ties are split. Position n - 1 is last.
+function placeWorth(n, potCents, feeCents) {
+  const worth = Array(n).fill(0);
+  if (!n) return worth;
+  const { places, last: big } = paidPlaces(n);
+  const last = big ? wholeDollars(feeCents / 2) : 0;
+  let left = potCents - last, shared = places;
+  // From 3rd down, the lowest paid place gets the entry fee. 1st and 2nd always go by weight.
+  if (big && places >= 3) {
+    shared = places - 1;
+    worth[places - 1] = wholeDollars(feeCents);
+    left -= worth[places - 1];
+  }
+  const weights = added(WEIGHTS.slice(0, shared));
+  for (let i = 0; i < shared; i++) worth[i] = wholeDollars(left * WEIGHTS[i] / weights);
+  // No place pays less than the one below it.
+  for (let i = places - 2; i > 0; i--) worth[i] = Math.max(worth[i], worth[i + 1]);
+  if (big) worth[n - 1] = last;
+  // 1st takes up any difference, so the payouts add up to the pot.
+  worth[0] += potCents - added(worth);
+  return worth;
+}
 
 // totals: one number per entrant. Returns cents per entrant, in the same order.
 export function payouts(totals, potCents, feeCents) {
   const order = totals.map((total, i) => ({ total, i })).sort((a, b) => b.total - a.total);
   const paid = Array(totals.length).fill(0);
-  const last = Math.round(feeCents / 2);
-  const used = SHARES.slice(0, Math.max(totals.length - 1, 0)).reduce((a, b) => a + b, 0);
-  // What each finishing position is worth, before ties are split.
-  const worth = order.map((_, place) =>
-    order.length === 1 ? potCents
-    : place === order.length - 1 ? last : (potCents - last) * (SHARES[place] ?? 0) / used);
+  const worth = placeWorth(order.length, potCents, feeCents);
   for (let start = 0; start < order.length;) {
     let end = start;
     while (end < order.length && order[end].total === order[start].total) end++;
-    const pool = Math.round(worth.slice(start, end).reduce((a, b) => a + b, 0));
+    const pool = added(worth.slice(start, end));
     const tied = end - start;
     for (let k = 0; k < tied; k++) {
       paid[order[start + k].i] = Math.floor(pool / tied) + (k < pool % tied ? 1 : 0);
     }
     start = end;
   }
-  // Rounding across places must still add up to the whole pot.
-  if (order.length) paid[order[0].i] += potCents - paid.reduce((a, b) => a + b, 0);
   return paid;
 }
 

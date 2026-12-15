@@ -2,7 +2,7 @@ import { $, $$, show, publicClient, ask } from './dom.js';
 import { report } from './report.js';
 import { FEED } from './config.js';
 import { readFeed, buildBoard, findEvent, boardView, roundsPlayed, onReturn, isPoolId, tourFeed } from './logic.js';
-import { money, pickIdFrom, boardFor } from './views.js';
+import { money, pickIdFrom, boardFor, paidText } from './views.js';
 
 const db = publicClient();
 const id = pickIdFrom(location.hash, 't');
@@ -80,6 +80,7 @@ async function load() {
   $('#evName').textContent = `${pool.tournament}. Sorted by total points.`;
   $('#pot').textContent = money(pool.entrants.length * pool.entry_fee_cents);
   $('#count').textContent = pool.entrants.length;
+  $('#paid').textContent = paidText(pool.entrants.length);
   if (!pool.entrants.length) $('#boardList').innerHTML = '<p class="empty">Nobody entered this one.</p>';
   draw();
 }

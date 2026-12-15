@@ -1,4 +1,6 @@
 // HTML for the screens. Pure text in, text out. Everything a person typed goes through esc().
+import { paidPlaces } from './rules.js';
+
 export const esc = s => String(s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -285,4 +287,10 @@ export function autoStatusText(status, now = new Date()) {
   // It runs every 15 minutes, so an hour of silence means it has stopped.
   if (now - new Date(status.ran_at) > 36e5) return `The timer has not run since ${clockTime(status.ran_at)}.`;
   return `Sending from ${status.email}. Last check ${clockTime(status.ran_at)}.`;
+}
+
+// The "Paid" line at the top of the leaderboard.
+export function paidText(count) {
+  const { places, last } = paidPlaces(count);
+  return places ? `top ${places}${last ? ' and last' : ''}` : '\u2014';
 }
