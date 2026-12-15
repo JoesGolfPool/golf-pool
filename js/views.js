@@ -130,7 +130,7 @@ function boardRow(key, cls, pos, who, total, lines, open, pay, saved) {
     <button class="lbhead" data-key="${key}" data-who="${esc(key === 'best' ? key : who)}" aria-expanded="${open}" aria-controls="lb-${key}">
       <span class="pos">${pos}</span><span class="who">${esc(who)}</span><span class="pay">${pay ? money(pay) : ''}</span><span class="total">${total}</span><span class="chev" aria-hidden="true"></span>
     </button>
-    <ul class="picks${open ? '' : ' hidden'}" id="lb-${key}">${lines.map((l, g) =>
+    <ul class="picks${open ? '' : ' hidden'}" id="lb-${key}"><li class="cols"><span>Group</span><span>Player</span><span>Pts</span></li>${lines.map((l, g) =>
       `<li><span class="gl">Group ${g + 1}</span><span>${esc(l.name)}${
         l.mc ? ` <em>missed cut, place ${l.place}</em>` : ''}${l.missing ? ' <em>not in the scores</em>' : ''
       }</span><span class="pt${l.pts < 0 ? ' neg' : ''}">${signed(l.pts)}</span></li>`).join('')}${
@@ -138,10 +138,10 @@ function boardRow(key, cls, pos, who, total, lines, open, pay, saved) {
     </ul></div>`;
 }
 
-export function boardList({ rows, best }, isOpen = () => false) {
+export function boardList({ rows, best }, isOpen = () => false, showPay = true) {
   const top = best ? boardRow('best', 'best', '', 'Best picks', best.total, best.lines, isOpen('best')) : '';
   return top + rows.map((r, i) =>
-    boardRow(String(i), r.pos === 1 ? 'lead' : '', r.pos, r.name, r.total, r.lines, isOpen(r.name), r.pay, r.saved)).join('');
+    boardRow(String(i), r.pos === 1 ? 'lead' : '', r.pos, r.name, r.total, r.lines, isOpen(r.name), showPay ? r.pay : 0, r.saved)).join('');
 }
 
 /* ---- Email buttons ---- */
@@ -212,14 +212,14 @@ export function boardTable({ rows, best }, showPay = true) {
   const payCell = pay => pay === undefined ? '<td class="num pay"></td>'
     : pay ? `<td class="num pay">${money(pay)}</td>` : '<td class="num pay none">\u2014</td>';
   const row = (cls, pos, name, lines, total, pay) =>
-    `<tr class="${cls}" data-name="${esc(name.toLowerCase())}"><td class="ent"><span class="place">${pos}</span>${esc(name)}</td><td class="num tot">${total}</td>${showPay ? payCell(pay) : ''}${cells(lines)}</tr>`;
+    `<tr class="${cls}" data-name="${esc(name.toLowerCase())}"><td class="ent">${pos === '' ? '' : `<span class="place">${pos}</span>`}${esc(name)}</td><td class="num tot">${total}</td>${showPay ? payCell(pay) : ''}${cells(lines)}</tr>`;
   return `<div class="tablewrap"><table class="board"><thead><tr>${head.map(([h, cls]) => `<th${cls ? ` class="${cls}"` : ''}>${h}</th>`).join('')}</tr></thead><tbody>${
     best ? row('best', '', 'Best picks', best.lines, best.total) : ''}${
     rows.map(r => row(r.pos === 1 ? 'lead' : '', r.pos, r.name, r.lines, r.total, r.pay)).join('')}</tbody></table></div>`;
 }
 
 // The Phone tab is the tap-to-open list; the Desktop tab is the wide table.
-export const boardFor = (view, board, isOpen, showPay = true) => view === 'phone' ? boardList(board, isOpen) : boardTable(board, showPay);
+export const boardFor = (view, board, isOpen, showPay = true) => view === 'phone' ? boardList(board, isOpen, showPay) : boardTable(board, showPay);
 
 export const resultsQuestion = (count, warnings = []) =>
   `Email the final results and payouts to ${count} ${count === 1 ? 'entrant' : 'entrants'} from your Gmail?`
