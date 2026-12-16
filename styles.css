@@ -315,6 +315,13 @@ input[readonly]#nm,input[readonly]#em{color:var(--mute)}
 [data-panel=season] .scroll table{min-width:0}
 [data-panel=season] td.num,[data-panel=season] th:not(:first-child){text-align:right}
 [data-panel=season] td.neg{color:var(--flag)}
+[data-panel=season] .more{width:24px;min-height:24px;height:24px;padding:0;margin-right:10px;border:1px solid var(--line);border-radius:6px;background:none;color:var(--mute);font-weight:700;line-height:1;cursor:pointer}
+[data-panel=season] .more[aria-expanded=true]{color:var(--ink);border-color:var(--green)}
+[data-panel=season] .detail td{background:rgba(0,0,0,.03);padding-left:48px}
+[data-panel=season] .detail ul{list-style:none;margin:0;padding:0}
+[data-panel=season] .detail li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;font-size:13px}
+[data-panel=season] .detail small{color:var(--mute)}
+[data-panel=season] .detail td,[data-panel=season] .detail li{text-align:left}
 
 /* ---- Support tab ---- */
 .subtabs{display:flex;gap:6px;margin:0 0 16px}

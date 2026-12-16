@@ -344,6 +344,18 @@ export function seasonTally(tournaments) {
     .sort((a, b) => b.net - a.net || a.name.localeCompare(b.name));
 }
 
+// What each person did in each finished tournament, to show under their season line.
+export function seasonEntries(tournaments) {
+  const by = new Map();
+  for (const t of tournaments) {
+    for (const row of t.final_results?.rows ?? []) {
+      if (!by.has(row.name)) by.set(row.name, []);
+      by.get(row.name).push({ tournament: t.name, at: t.ends_on ?? t.first_tee, pos: row.pos, fee: t.entry_fee_cents, won: row.pay ?? 0 });
+    }
+  }
+  return by;
+}
+
 // A tournament that has already started can only be practice, so give it a date with picks still open:
 // the first Thursday at least a week away.
 export function suggestedTee(start, zone, now = new Date()) {

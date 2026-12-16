@@ -2,7 +2,7 @@ import { $, $$, show, client, ask, toast } from './dom.js';
 import { report, unexplained } from './report.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
-import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally, TOURS, eventKey, tourOf, tourFeed, upcomingEvents, defaultZone, suggestedTee } from './logic.js';
+import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally, seasonEntries, TOURS, eventKey, tourOf, tourFeed, upcomingEvents, defaultZone, suggestedTee } from './logic.js';
 import { money, connectLabel, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pastList, pastByYear, pickRows, autoStatusText } from './views.js';
 import { initSupport } from './support.js';
 
@@ -129,7 +129,8 @@ function render() {
   show($('#newEvent'), !active);
   show($('#entriesPool'), active);
   show($('#noEntries'), !active);
-  $('#seasonBody').innerHTML = seasonRows(seasonTally(state.season));
+  const entries = seasonEntries(state.season);
+  $('#seasonBody').innerHTML = seasonRows(seasonTally(state.season).map(p => ({ ...p, entries: entries.get(p.name) })));
   $('#pastList').innerHTML = pastList(pastByYear(state.season));
   if (now !== 'open') closeEditor();
   show($('#boardLink'), locked);
@@ -272,6 +273,15 @@ async function closePool() {
     run(() => ask(db.from('tournaments').update({ status: 'closed' }).eq('id', id)));
   }
 }
+// The + beside a season name shows that person's entries from each tournament.
+$('#seasonBody').addEventListener('click', e => {
+  const btn = e.target.closest('.more');
+  if (!btn) return;
+  const open = btn.getAttribute('aria-expanded') !== 'true';
+  btn.setAttribute('aria-expanded', open);
+  btn.firstElementChild.textContent = open ? '−' : '+';
+  btn.closest('tr').nextElementSibling.classList.toggle('hidden', !open);
+});
 $('#cancelBtn').addEventListener('click', closePool);
 
 $('#lockBtn').addEventListener('click', () => {

@@ -261,8 +261,18 @@ export function schefflerState(tournament, golfers, invitations) {
 /* ---- Season ---- */
 export function seasonRows(people) {
   const signedMoney = cents => (cents > 0 ? '+' : cents < 0 ? '-' : '') + money(Math.abs(cents));
-  return people.map(p => `<tr><td>${esc(p.name)}</td><td class="num">${p.events}</td><td class="num">${money(p.fees)}</td><td class="num">${money(p.won)}</td><td class="num${
-    p.net < 0 ? ' neg' : ''}">${signedMoney(p.net)}</td></tr>`).join('') || '<tr><td colspan="5">No finished tournaments yet.</td></tr>';
+  const day = at => new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  // Only someone with more than one entry has anything to expand.
+  return people.map(p => {
+    const more = (p.entries?.length ?? 0) > 1;
+    const name = more
+      ? `<button type="button" class="more" aria-expanded="false" aria-label="Show ${esc(p.name)}'s ${p.entries.length} entries"><span aria-hidden="true">+</span></button>${esc(p.name)}`
+      : esc(p.name);
+    const row = `<tr><td>${name}</td><td class="num">${p.events}</td><td class="num">${money(p.fees)}</td><td class="num">${money(p.won)}</td><td class="num${
+      p.net < 0 ? ' neg' : ''}">${signedMoney(p.net)}</td></tr>`;
+    return row + (more ? `<tr class="detail hidden"><td colspan="5"><ul>${p.entries.map(e => `<li><span>${esc(e.tournament)} <small>${day(e.at)}</small></span><span>${
+      esc(e.pos ?? '—')} · ${e.won ? `won ${money(e.won)}` : 'no payout'}</span></li>`).join('')}</ul></td></tr>` : '');
+  }).join('') || '<tr><td colspan="5">No finished tournaments yet.</td></tr>';
 }
 
 /* ---- Past tournaments ---- */
