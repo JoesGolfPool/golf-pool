@@ -211,6 +211,13 @@
       <div class="card scroll flush">
         <table><thead><tr><th>Name</th><th>Entries</th><th>Fees</th><th>Won</th><th>Net</th></tr></thead><tbody id="seasonBody"></tbody></table>
       </div>
+      <p class="note" id="seasonHelp">Emails every player in these totals their own line and the full table. Nothing is recorded, so it can be sent again.</p>
+      <div class="row">
+        <button type="button" class="btn gold go" id="seasonSend" disabled>Send Season Results</button>
+        <button type="button" class="btn ghost mini" id="seasonPreview">Preview this email</button>
+        <button type="button" class="btn ghost mini hidden" id="seasonGoogle">Sign in with Google to send</button>
+      </div>
+      <p class="emailnote" id="seasonNote" role="status"></p>
     </div>
     <div class="panel" data-panel="past">
       <p class="sub">Final standings of every finished tournament, newest first. Tap one to open it.</p>

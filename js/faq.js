@@ -186,6 +186,12 @@ export const FAQ = [
     tags: ['totals', 'net', 'history', 'owe'],
   },
 
+  {
+    id: 'season-email', section: 'finish', q: 'How do I email the season standings?',
+    a: 'Open the Season tab and click Send Season Results. Every player in the totals gets their own line (entries, fees, won, net) and the full table, from your Gmail. Preview this email sends one sample to you first.\n\nNothing is recorded, so it can be sent again; the confirm tells you how many players and tournaments it covers. A minus means the player owes.',
+    tags: ['season', 'standings', 'email', 'totals', 'send'],
+  },
+
   // ---- Support and fixes
   {
     id: 'report-bug', section: 'support', q: 'How do I report a bug or ask for a change?',

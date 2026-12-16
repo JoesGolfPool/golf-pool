@@ -1,9 +1,9 @@
 import { $, $$, show, client, ask, toast } from './dom.js';
 import { report, unexplained } from './report.js';
 import { FEED } from './config.js';
-import { lockTime } from './rules.js';
+import { lockTime, normalizeName } from './rules.js';
 import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally, seasonEntries, TOURS, eventKey, tourOf, tourFeed, upcomingEvents, defaultZone, suggestedTee } from './logic.js';
-import { money, connectLabel, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pastList, pastByYear, pickRows, autoStatusText } from './views.js';
+import { money, seasonQuestion, connectLabel, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pastList, pastByYear, pickRows, autoStatusText } from './views.js';
 import { initSupport } from './support.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
@@ -132,6 +132,7 @@ function render() {
   const entries = seasonEntries(state.season);
   $('#seasonBody').innerHTML = seasonRows(seasonTally(state.season).map(p => ({ ...p, entries: entries.get(p.name) })));
   $('#pastList').innerHTML = pastList(pastByYear(state.season));
+  drawSeason();
   if (now !== 'open') closeEditor();
   show($('#boardLink'), locked);
   show($('#cancelBtn'), now === 'setup' || now === 'open');
@@ -610,6 +611,49 @@ async function email(action, more = {}) {
   sending = false;
   await load();
 }
+
+/* ---- Season email: worked out on the server from the saved standings ---- */
+let seasonSentAt = null;
+// Members still in the pool whose name is in the totals; the server picks the same people.
+function seasonPlayers() {
+  const names = new Set(seasonTally(state.season).map(p => normalizeName(p.name)));
+  const emails = new Set(state.members.filter(m => !m.removed_at && names.has(normalizeName(m.name))).map(m => m.email.toLowerCase()));
+  return emails.size;
+}
+function drawSeason() {
+  const ready = state.season.length > 0 && seasonPlayers() > 0;
+  $('#seasonSend').disabled = sending || !ready;
+  $('#seasonPreview').disabled = sending;
+  show($('#seasonGoogle'), !liveToken(kept()) && !!$('#seasonNote').textContent);
+  if (!state.season.length) $('#seasonNote').textContent = 'No finished tournaments yet.';
+}
+async function emailSeason(preview) {
+  if (sending) return;
+  const note = $('#seasonNote');
+  const googleToken = liveToken(kept());
+  if (!googleToken) {
+    note.textContent = sendSummary({ error: 'google' });
+    return drawSeason();
+  }
+  sending = true;
+  drawSeason();
+  note.textContent = 'Sending...';
+  const { data, error } = await db.functions.invoke('send-email', {
+    body: preview ? { action: 'preview', which: 'season', googleToken } : { action: 'season', googleToken },
+  });
+  const body = data ?? await error?.context?.json?.().catch(() => null);
+  if (error) console.warn(error.message, body);
+  note.textContent = preview ? previewMessage(body) : sendSummary(body);
+  if (!preview && body?.sent) seasonSentAt = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (body?.error === 'google') sessionStorage.setItem(GOOGLE, JSON.stringify({ token: googleToken, until: 0 }));
+  sending = false;
+  drawSeason();
+}
+$('#seasonSend').addEventListener('click', () => {
+  if (confirm(seasonQuestion(seasonPlayers(), state.season.length, seasonSentAt))) emailSeason(false);
+});
+$('#seasonPreview').addEventListener('click', () => emailSeason(true));
+$('#seasonGoogle').addEventListener('click', () => signInWithGoogle($('#seasonNote')));
 
 // One button: before picks are open it opens them, then emails whoever has not had a link.
 $('#invitesBtn').addEventListener('click', async () => {

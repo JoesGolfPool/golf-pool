@@ -11,6 +11,11 @@ export const pickIdFrom = (hash, key) => new URLSearchParams(hash.replace(/^#/, 
 const GROUPS = [1, 2, 3, 4, 5, 6];
 const signed = n => n > 0 ? `+${n}` : String(n);
 
+// The confirm before the season email goes out. sentAt: when this page already sent one.
+export const seasonQuestion = (players, tournaments, sentAt = null) =>
+  `Email the season standings to ${players} player${players === 1 ? '' : 's'}, covering ${tournaments} tournament${tournaments === 1 ? '' : 's'}? You can send it again.`
+  + (sentAt ? ` This page already sent it at ${sentAt}.` : '');
+
 export const emptyGroups = golfers => GROUPS.filter(g => !golfers.some(x => x.group_no === g));
 
 /* ---- Admin ---- */
