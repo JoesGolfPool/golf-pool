@@ -196,6 +196,9 @@ export function closingQuestion({ name, stage, invitations, entries }) {
 const UNTIL = 'You can change them until the Admin locks in the picks.';
 export const pickNotes = { sent: `Picks sent. ${UNTIL}`, back: `Your picks are in. ${UNTIL}` };
 
+// The button reads "Change" once picks are in.
+export const submitLabel = hasPicks => hasPicks ? 'Change your picks' : 'Submit my picks';
+
 // The same board as a grid: one row per entrant, golfer and points for every group.
 // Payouts are only final when play ends, so the table shows them from the last round.
 export const payShown = day => day >= 4;
