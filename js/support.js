@@ -3,6 +3,8 @@
 import { $, $$, show, ask, toast } from './dom.js';
 import { findEvent, tourFeed } from './logic.js';
 import { FEED } from './config.js';
+import { FAQ } from './faq.js';
+import { faqHtml } from './faq-view.js';
 import { healthRows, healthList, errorRows, backlogRows, backlogKind, busy, counts, alertNote, startOverWarning } from './support-view.js';
 
 export function initSupport({ db, call, getTournament }) {
@@ -15,6 +17,7 @@ export function initSupport({ db, call, getTournament }) {
     $('#alertCount').textContent = n.alerts || '';
     $('#bugCount').textContent = n.bugs || '';
     $('#errorList').innerHTML = errorRows(errors);
+    if (section === 'faq') $('#faqList').innerHTML = faqHtml(FAQ, $('#faqSearch').value);
     const kind = backlogKind(section);
     if (!kind) return;
     $('#backlogTitle').textContent = kind === 'bug' ? 'Bug backlog' : 'Enhancement backlog';
@@ -93,6 +96,7 @@ export function initSupport({ db, call, getTournament }) {
   });
   $$('[data-sub]').forEach(b => b.addEventListener('click', () => open(b.dataset.sub)));
   $('#healthAgain').addEventListener('click', check);
+  $('#faqSearch').addEventListener('input', draw);
   $('#backlogDone').addEventListener('change', draw);
   // The squash function starts the work on GitHub; the row is read again to see how it went.
   // The row greys out at once, so a click is seen to have gone through.

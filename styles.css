@@ -374,3 +374,15 @@ ul.entries textarea,.backlog textarea{width:100%}
 .backlog tr.line.finished td:first-child{border-left:4px solid var(--green)}
 .backlog tr.line.unfinished td:first-child{border-left:4px solid #FACC15}
 .backlog tr.line.finished .rowtoggle{opacity:.7}
+
+/* ---- FAQ ---- */
+#faqSearch{margin-bottom:14px}
+#faqList h4{margin:22px 0 8px;font-size:12px;font-weight:600;color:var(--mute)}
+.faq{border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:8px}
+.faq summary{cursor:pointer;padding:12px 14px;font-weight:600;font-size:15px;list-style:none;min-height:44px;display:flex;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg)}
+.faq[open] summary::after{transform:rotate(225deg)}
+.faq .ans{padding:0 14px 6px;font-size:14px;color:#C9D2E3}
+.faq .ans p{margin:0 0 10px;max-width:70ch}
+.faq summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

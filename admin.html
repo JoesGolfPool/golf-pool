@@ -222,6 +222,7 @@
         <button type="button" data-sub="alerts" aria-pressed="false">Alerts <b id="alertCount"></b></button>
         <button type="button" data-sub="bugs" aria-pressed="false">Bugs <b id="bugCount"></b></button>
         <button type="button" data-sub="ideas" aria-pressed="false">Enhancements</button>
+        <button type="button" data-sub="faq" aria-pressed="false">FAQ</button>
       </div>
       <section class="hidden" data-section="monitoring">
         <ul class="entries" id="healthList"></ul>
@@ -252,6 +253,11 @@
           <label for="ideaNotes">Notes</label><textarea id="ideaNotes" rows="3"></textarea>
           <button class="btn mini">Add idea</button>
         </form>
+      </section>
+      <section class="hidden" data-section="faq">
+        <label for="faqSearch" class="sr">Search the FAQ</label>
+        <input id="faqSearch" type="search" placeholder="Search the FAQ, for example lock, payouts, Reconnect" autocomplete="off">
+        <div id="faqList"></div>
       </section>
       <div class="hidden" id="backlogBlock">
         <h3 class="backlog-head" id="backlogTitle">Backlog</h3>
