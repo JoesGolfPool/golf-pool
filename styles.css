@@ -371,3 +371,6 @@ ul.entries textarea,.backlog textarea{width:100%}
 .past summary span{margin-left:auto;color:var(--mute);font-size:14px;white-space:nowrap}
 .past a{display:inline-block;margin-top:12px}
 [data-panel=past] td.num,[data-panel=past] th.num{text-align:right}
+.backlog tr.line.finished td:first-child{border-left:4px solid var(--green)}
+.backlog tr.line.unfinished td:first-child{border-left:4px solid #FACC15}
+.backlog tr.line.finished .rowtoggle{opacity:.7}

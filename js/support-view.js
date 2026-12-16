@@ -118,7 +118,11 @@ function actions(i, state, isOpen, sending) {
 
 // Table rows for one kind. "open" is the row showing its details, "editing" the one whose notes are open.
 export function backlogRows(items, kind, { showFinished = false, now = new Date(), editing = null, open = null, pending = new Set() } = {}) {
-  return items.filter(i => i.kind === kind && (showFinished || !i.done_at)).map(i => {
+  // Newest first; open items above finished ones so the two groups read apart.
+  const time = i => new Date(i.created_at ?? 0).getTime() || 0;
+  const list = items.filter(i => i.kind === kind && (showFinished || !i.done_at))
+    .sort((a, b) => !!a.done_at - !!b.done_at || time(b) - time(a));
+  return list.map(i => {
     const state = stale(i, now) ? 'failed' : i.build_state;
     const isOpen = open !== null && String(open) === String(i.id);
     const sending = pending.has(String(i.id));
@@ -127,7 +131,7 @@ export function backlogRows(items, kind, { showFinished = false, now = new Date(
     const sent = sending ? { build: 'building', deploy: 'deploying' }[pending.get?.(String(i.id))] ?? 'working' : null;
     const live = i.done_at ? null : RUNNING.includes(state) ? state : sent;
     const words = { building: 'Building', deploying: 'Deploying', working: 'Working' };
-    const row = `<tr class="line" data-row="${i.id}">
+    const row = `<tr class="line ${i.done_at ? 'finished' : 'unfinished'}" data-row="${i.id}">
     <td><button type="button" class="rowtoggle" data-row="${i.id}" aria-expanded="${isOpen}">${esc(i.title)}</button></td>
     <td class="priority">${esc(i.priority ?? 'Medium')}</td>
     <td class="by">${esc(i.submitted_by ?? '')}</td>
