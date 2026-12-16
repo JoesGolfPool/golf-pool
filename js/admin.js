@@ -3,7 +3,7 @@ import { report, unexplained } from './report.js';
 import { FEED } from './config.js';
 import { lockTime } from './rules.js';
 import { parseList, isEmail, groupsFromOdds, stageOf, friendlyError, signInProblem, keepToken, liveToken, previewMessage, lockProblem, removeMember, newMembers, findEvent, finalResults, finalBoard, resultWarnings, seasonTally, TOURS, eventKey, tourOf, tourFeed, upcomingEvents, defaultZone, suggestedTee } from './logic.js';
-import { money, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pastList, pastByYear, pickRows, autoStatusText } from './views.js';
+import { money, connectLabel, resultsQuestion, stepList, emptyGroups, groupCards, memberLists, entryRows, emailButtons, sendSummary, closingQuestion, invitationQuestion, waitingList, lockNote, startNote, schefflerState, seasonRows, pastList, pastByYear, pickRows, autoStatusText } from './views.js';
 import { initSupport } from './support.js';
 
 // PKCE: the emailed link only works in the browser that asked for it.
@@ -475,7 +475,7 @@ async function loadAuto() {
   $('#autoOn').checked = on;
   $('#autoOn').disabled = !connected && !on;
   $('#autoConnect').disabled = !status;
-  $('#autoConnect').textContent = connected ? 'Allow again' : 'Allow automatic sending';
+  $('#autoConnect').textContent = connectLabel(connected);
   show($('#autoCheck'), connected);
   show($('#autoOff'), connected);
 }
@@ -520,7 +520,7 @@ async function connect(refreshToken) {
 $('#autoCheck').addEventListener('click', async () => {
   try {
     const { alive } = await callFunction({ action: 'check' });
-    toast(alive ? 'The permission works.' : 'Google no longer accepts it. Click Allow again.');
+    toast(alive ? 'The permission works.' : 'Google no longer accepts it. Click Reconnect Google.');
   } catch (error) { toast(error.message); }
 });
 $('#autoOff').addEventListener('click', async () => {

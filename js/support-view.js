@@ -14,7 +14,7 @@ function timer(status, now) {
 }
 function gmail(status, alive) {
   if (!status?.connected) return [false, 'Not connected. Use Allow automatic sending on the Steps tab.'];
-  if (alive === false) return [false, 'Google no longer accepts it. Click Allow again on the Steps tab.'];
+  if (alive === false) return [false, 'Google no longer accepts it. Click Reconnect Google on the Steps tab.'];
   return alive ? [true, `Sending from ${status.email ?? 'the connected account'}.`] : [false, 'Could not be checked.'];
 }
 export function healthRows({ database, fn, status, gmail: alive, scores }, now = new Date()) {

@@ -222,6 +222,9 @@ export function boardTable({ rows, best }, showPay = true) {
 }
 
 // The Phone tab is the tap-to-open list; the Desktop tab is the wide table.
+// The button that stores the long-lived Google permission for automatic emails.
+export const connectLabel = connected => connected ? 'Reconnect Google' : 'Allow automatic sending';
+
 export const boardFor = (view, board, isOpen, showPay = true) => view === 'phone' ? boardList(board, isOpen, showPay) : boardTable(board, showPay);
 
 export const resultsQuestion = (count, warnings = []) =>
