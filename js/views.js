@@ -270,8 +270,8 @@ export function seasonRows(people) {
       : esc(p.name);
     const row = `<tr><td>${name}</td><td class="num">${p.events}</td><td class="num">${money(p.fees)}</td><td class="num">${money(p.won)}</td><td class="num${
       p.net < 0 ? ' neg' : ''}">${signedMoney(p.net)}</td></tr>`;
-    return row + (more ? `<tr class="detail hidden"><td colspan="5"><ul>${p.entries.map(e => `<li><span>${esc(e.tournament)} <small>${day(e.at)}</small></span><span>${
-      esc(e.pos ?? '—')} · ${e.won ? `won ${money(e.won)}` : 'no payout'}</span></li>`).join('')}</ul></td></tr>` : '');
+    return row + (more ? `<tr class="detail hidden"><td colspan="5"><ul>${p.entries.map(e => `<li><span>${esc(e.tournament)} <small>${day(e.at)}</small></span><span class="result"><span class="pos">${
+      esc(e.pos ?? '—')}</span><span class="won${e.won ? '' : ' none'}">${e.won ? `won ${money(e.won)}` : 'No Wins'}</span></span></li>`).join('')}</ul></td></tr>` : '');
   }).join('') || '<tr><td colspan="5">No finished tournaments yet.</td></tr>';
 }
 
