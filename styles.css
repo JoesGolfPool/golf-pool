@@ -399,3 +399,5 @@ ul.entries textarea,.backlog textarea{width:100%}
 .faq .ans{padding:0 14px 6px;font-size:14px;color:#C9D2E3}
 .faq .ans p{margin:0 0 10px;max-width:70ch}
 .faq summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.past a.btn{margin-top:12px}

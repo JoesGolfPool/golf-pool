@@ -303,7 +303,7 @@ export function pastList(years) {
     + '<table><thead><tr><th class="num">Pos</th><th>Name</th><th class="num">Points</th><th class="num">Payout</th></tr></thead><tbody>'
     + t.final_results.rows.map(r => `<tr><td class="num">${esc(r.pos)}</td><td>${esc(r.name)}</td><td class="num">${esc(r.total)}</td><td class="num">${
       r.pay ? money(r.pay) : '\u2014'}</td></tr>`).join('')
-    + `</tbody></table><a href="board.html#t=${encodeURIComponent(t.id)}">Open the full leaderboard</a></details>`;
+    + `</tbody></table><a class="btn ghost mini" href="board.html#t=${encodeURIComponent(t.id)}">Open the full leaderboard</a></details>`;
   return years.map(y => `<h3>${y.year}</h3>${y.tournaments.map(one).join('')}`).join('')
     || '<p class="note">No finished tournaments yet.</p>';
 }
