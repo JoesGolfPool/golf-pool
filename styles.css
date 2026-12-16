@@ -322,10 +322,11 @@ input[readonly]#nm,input[readonly]#em{color:var(--mute)}
 [data-panel=season] .detail li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;font-size:13px}
 [data-panel=season] .detail small{color:var(--mute)}
 [data-panel=season] .detail .result{display:flex;gap:6px;white-space:nowrap}
-[data-panel=season] .detail .pos,[data-panel=season] .detail .won{display:inline-block;box-sizing:border-box;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:13px;font-weight:600;text-align:center}
+[data-panel=season] .detail .pos,[data-panel=season] .detail .won{display:inline-block;box-sizing:border-box;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--input);color:var(--ink);font-size:13px;font-weight:600;text-align:center}
 [data-panel=season] .detail .pos{min-width:72px}
 [data-panel=season] .detail .won{min-width:84px}
-[data-panel=season] .detail .won.none{color:var(--ink);font-weight:500}
+[data-panel=season] .detail .won:not(.none){color:var(--ok)}
+[data-panel=season] .detail .won.none{color:var(--mute);font-weight:500}
 [data-panel=season] .detail td,[data-panel=season] .detail li{text-align:left}
 
 /* ---- Support tab ---- */
