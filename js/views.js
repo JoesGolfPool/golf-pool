@@ -57,10 +57,17 @@ export function stepList({ stage, golfers, invitations, entries, pastLock = fals
   return { steps, current, canOpen: setup && grouped && invited && !pastLock, openHelp };
 }
 
-export const groupCards = (golfers, excluded) => GROUPS.map(g => {
+const KIND = { 1: 'Favorites', 6: 'Long shots' };
+
+// One closed row per group; open ones are passed in so a redraw does not shut them.
+export const groupCards = (golfers, excluded, open = new Set()) => GROUPS.map(g => {
   const list = golfers.filter(x => x.group_no === g);
-  return `<div class="gcard"><h3>Group ${g} · ${list.length}</h3><ul>${
-    list.map(x => `<li${x.id === excluded ? ' class="out"' : ''}>${esc(x.name)} · rank ${x.rank}</li>`).join('')}</ul></div>`;
+  const blocked = list.filter(x => x.id === excluded).length;
+  const kind = `${KIND[g] ?? 'Mid-field'}${blocked ? ` \u00B7 ${blocked} not pickable` : ''}`;
+  return `<details class="group" data-group="${g}"${open.has(g) ? ' open' : ''}><summary><b>Group ${g}: ${list.length} player${list.length === 1 ? '' : 's'}</b><small>${kind}</small></summary>`
+    + '<table><thead><tr><th>Golfer</th><th class="num">Rank</th></tr></thead><tbody>'
+    + list.map(x => `<tr${x.id === excluded ? ' class="out"' : ''}><td>${esc(x.name)}</td><td class="num">${x.rank}</td></tr>`).join('')
+    + '</tbody></table></details>';
 }).join('');
 
 const person = m => `<span class="pname">${esc(m.name)}<small>${esc(m.email)}</small></span>`;

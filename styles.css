@@ -82,11 +82,20 @@ td.big{font:600 18px var(--display)}
 .steps div.on{color:var(--ink);background:var(--accent-soft)}
 .steps b{display:block;color:var(--ink);font-size:14px}
 @media (max-width:760px){.steps{grid-template-columns:1fr 1fr}}
-.groups{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.gcard{background:#0F1626;border:1px solid var(--line);border-radius:10px;padding:14px}
-.gcard ul{margin:0;padding:0}
-.gcard li{font-size:13px;list-style:none;padding:4px 0;border-bottom:1px dashed var(--line)}
-@media (max-width:760px){.groups{grid-template-columns:1fr 1fr}}
+.groups{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.group{border:1px solid var(--line);border-radius:10px;background:#0F1626}
+.group summary{cursor:pointer;list-style:none;min-height:44px;padding:8px 14px;display:flex;align-items:center;gap:12px}
+.group summary::-webkit-details-marker{display:none}
+.group summary b{font-size:15px}
+.group summary small{color:var(--mute);font-size:12px}
+.group summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg)}
+.group[open] summary::after{transform:rotate(225deg)}
+.group summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.group table{width:calc(100% - 28px);margin:0 14px 12px;border:1px solid var(--line);border-radius:8px;border-collapse:separate;border-spacing:0;overflow:hidden;font-size:14px}
+.group th{font-size:12px;font-weight:600;color:var(--mute);background:var(--raised);text-align:left;padding:7px 10px}
+.group td{padding:7px 10px;border-top:1px solid var(--line)}
+.group td+td,.group th+th{border-left:1px solid var(--line)}
+.group th.num,.group td.num{text-align:right;width:72px;font-variant-numeric:tabular-nums}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
 .kpis div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
 .kpis b{display:block;font:600 24px var(--display)}
@@ -308,7 +317,7 @@ input[readonly]#nm,input[readonly]#em{color:var(--mute)}
 .teebox form{margin-top:10px}
 
 /* ---- Scheffler rule, season ---- */
-.groups li.out{color:var(--mute);text-decoration:line-through}
+.groups tr.out td{color:var(--mute);text-decoration:line-through}
 .check{display:flex;gap:10px;align-items:center;margin:14px 0 8px;font-weight:600}
 .check input{width:22px;min-height:22px;height:22px;flex:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

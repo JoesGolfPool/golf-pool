@@ -166,7 +166,10 @@ function render() {
   $('#inviteList').innerHTML = lists.invited;
   $('#addAll').disabled = locked || !uninvited().length;
   $('#entryBody').innerHTML = entryRows(state.members, state.invitations, state.entries, now, state.changes);
-  $('#groups').innerHTML = state.golfers.length ? groupCards(state.golfers, t.excluded_golfer_id) : '';
+  const opened = new Set([...$$('#groups details[open]')].map(d => Number(d.dataset.group)));
+  $('#groups').innerHTML = state.golfers.length ? groupCards(state.golfers, t.excluded_golfer_id, opened) : '';
+  show($('#groupsToggle'), state.golfers.length > 0);
+  syncGroupsToggle();
   drawScheffler(t, locked);
   // Leave words still being typed alone.
   if (document.activeElement !== $('#welcome')) $('#welcome').value = t.welcome_message ?? '';
@@ -496,6 +499,19 @@ async function callFunction(body) {
   const said = await error.context?.json?.().catch(() => null);
   throw new Error(said?.error ?? error.message);
 }
+
+// Opens every group, or closes them all once they are all open.
+function syncGroupsToggle() {
+  const all = $$('#groups details');
+  $('#groupsToggle').textContent = all.length && all.every(d => d.open) ? 'Collapse all' : 'Expand all';
+}
+$('#groupsToggle').addEventListener('click', () => {
+  const all = $$('#groups details');
+  const open = !all.every(d => d.open);
+  all.forEach(d => { d.open = open; });
+  syncGroupsToggle();
+});
+$('#groups').addEventListener('toggle', syncGroupsToggle, true);
 
 $('#autoOn').addEventListener('change', () => {
   const { id } = state.tournament;
