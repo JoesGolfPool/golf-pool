@@ -1,7 +1,7 @@
 import { $, $$, show, publicClient, ask, toast } from './dom.js';
 import { report, unexplained } from './report.js';
 import { friendlyError } from './logic.js';
-import { money, pickRows, pickIdFrom, pickNotes, savedLine, submitLabel } from './views.js';
+import { money, pickRows, pickIdFrom, pickNotes, savedLine, submitLabel, confirmNote } from './views.js';
 
 const db = publicClient();
 // After the #, so the link code is never sent to the web server.
@@ -61,6 +61,11 @@ $('#form').addEventListener('submit', async event => {
     toast('Picks sent.');
     $('#submitBtn').textContent = submitLabel(true);
     $('#submitBtn').disabled = false;
+    // Their picks are saved either way; the email is a bonus and never blocks them.
+    try {
+      const { data } = await db.functions.invoke('send-email', { body: { action: 'confirm', token } });
+      $('#saved').textContent = confirmNote(data?.sent === true);
+    } catch (error) { console.error(error); }
   } catch (error) {
     console.error(error);
     if (unexplained(friendlyError(error))) report(error);

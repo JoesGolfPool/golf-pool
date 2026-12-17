@@ -210,6 +210,9 @@ export function closingQuestion({ name, stage, invitations, entries }) {
 const UNTIL = 'You can change them until the Admin locks in the picks.';
 export const pickNotes = { sent: `Picks sent. ${UNTIL}`, back: `Your picks are in. ${UNTIL}` };
 
+// The confirmation email is only mentioned when one was sent.
+export const confirmNote = sent => sent ? `${pickNotes.sent} A copy is on its way to your email.` : pickNotes.sent;
+
 // The button reads "Change" once picks are in.
 export const submitLabel = hasPicks => hasPicks ? 'Change your picks' : 'Submit my picks';
 

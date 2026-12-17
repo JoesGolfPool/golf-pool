@@ -192,6 +192,12 @@ export const FAQ = [
     tags: ['season', 'standings', 'email', 'totals', 'send'],
   },
 
+  {
+    id: 'pick-confirmation', section: 'email', q: 'Do entrants get an email when they save their picks?',
+    a: 'Yes. Each time an entrant saves their picks on their own page, they get an email with their six picks, the entry fee and when picks lock, from your Gmail. A change sends a new one.\n\nIt only goes out while automatic sending is allowed (the Automatic emails card, Allow automatic sending). Without it, the entrant still sees their picks saved on screen. Preview the confirmation shows you the email first. Picks you enter or change for someone send their own email instead.',
+    tags: ['confirmation', 'email', 'picks', 'save', 'entrant', 'automatic'],
+  },
+
   // ---- Support and fixes
   {
     id: 'report-bug', section: 'support', q: 'How do I report a bug or ask for a change?',
