@@ -484,6 +484,7 @@ async function loadAuto() {
   try { status = await ask(db.rpc('auto_mail_status')); }
   catch (error) { console.warn(error.message); }
   const connected = !!status?.connected;
+  senderSaved = connected;
   const on = !!state.tournament?.auto_emails;
   $('#autoStatus').textContent = autoStatusText(status);
   $('#autoOn').checked = on;
@@ -567,6 +568,8 @@ $$('[role="tab"]').forEach(tab => tab.addEventListener('click', () => {
 /* ---- Email ---- */
 const GOOGLE = 'google-send';
 const kept = () => JSON.parse(sessionStorage.getItem(GOOGLE));
+// True when automatic sending is connected: real emails then go from that account, not the admin's own sign-in.
+let senderSaved = false;
 let sending = false;
 
 function drawEmailButtons() {
@@ -577,14 +580,14 @@ function drawEmailButtons() {
   $('#previewBtn').disabled = sending;
   $$('[data-preview]').forEach(button => { button.disabled = sending; });
   const wanted = [3, 5, 6].includes(steps && openStep()) || $('#sendNote').textContent || $('#previewNote').textContent;
-  show($('#googleAgain'), !liveToken(kept()) && !!wanted);
+  show($('#googleAgain'), !liveToken(kept()) && !!wanted && (!senderSaved || !!$('#previewNote').textContent));
 }
 
 async function email(action, more = {}) {
   if (sending) return;
   const note = $(action === 'preview' ? '#previewNote' : action === 'edited' ? '#editNote' : '#sendNote');
   const googleToken = liveToken(kept());
-  if (!googleToken) {
+  if (!googleToken && (action === 'preview' || !senderSaved)) {
     note.textContent = sendSummary({ error: 'google' });
     drawEmailButtons();
     if (action === 'edited') await load();
@@ -607,7 +610,7 @@ async function email(action, more = {}) {
   if (error) console.warn(error.message, body);
   note.textContent = action === 'preview' ? previewMessage(body) : sendSummary(body);
   // Gmail refused this token: expire it in place, so a reload can't bring it back as new.
-  if (body?.error === 'google') sessionStorage.setItem(GOOGLE, JSON.stringify({ token: googleToken, until: 0 }));
+  if (body?.error === 'google' && googleToken) sessionStorage.setItem(GOOGLE, JSON.stringify({ token: googleToken, until: 0 }));
   sending = false;
   await load();
 }
@@ -624,14 +627,14 @@ function drawSeason() {
   const ready = state.season.length > 0 && seasonPlayers() > 0;
   $('#seasonSend').disabled = sending || !ready;
   $('#seasonPreview').disabled = sending;
-  show($('#seasonGoogle'), !liveToken(kept()) && !!$('#seasonNote').textContent);
+  show($('#seasonGoogle'), !liveToken(kept()) && !!$('#seasonNote').textContent && !senderSaved);
   if (!state.season.length) $('#seasonNote').textContent = 'No finished tournaments yet.';
 }
 async function emailSeason(preview) {
   if (sending) return;
   const note = $('#seasonNote');
   const googleToken = liveToken(kept());
-  if (!googleToken) {
+  if (!googleToken && (preview || !senderSaved)) {
     note.textContent = sendSummary({ error: 'google' });
     return drawSeason();
   }
@@ -645,7 +648,7 @@ async function emailSeason(preview) {
   if (error) console.warn(error.message, body);
   note.textContent = preview ? previewMessage(body) : sendSummary(body);
   if (!preview && body?.sent) seasonSentAt = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  if (body?.error === 'google') sessionStorage.setItem(GOOGLE, JSON.stringify({ token: googleToken, until: 0 }));
+  if (body?.error === 'google' && googleToken) sessionStorage.setItem(GOOGLE, JSON.stringify({ token: googleToken, until: 0 }));
   sending = false;
   drawSeason();
 }
@@ -659,7 +662,7 @@ $('#seasonGoogle').addEventListener('click', () => signInWithGoogle($('#seasonNo
 $('#invitesBtn').addEventListener('click', async () => {
   if (sending) return;
   // No Google permission means nothing could be sent, so leave picks closed.
-  if (!liveToken(kept())) {
+  if (!liveToken(kept()) && !senderSaved) {
     $('#sendNote').textContent = sendSummary({ error: 'google' });
     return drawEmailButtons();
   }

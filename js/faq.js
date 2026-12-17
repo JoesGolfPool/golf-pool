@@ -160,8 +160,13 @@ export const FAQ = [
   },
   {
     id: 'reconnect', section: 'email', q: 'What does Reconnect Google do?',
-    a: 'Automatic emails need a long-lived permission to send from your Gmail when nobody is signed in. Reconnect Google stores it again. Use it if Test permission says Google no longer accepts it. Stop and forget permission deletes it and turns automatic emails off.',
+    a: 'Automatic emails need a long-lived permission to send from the saved Gmail account when nobody is signed in. Reconnect Google stores it again. Use it if Test permission says Google no longer accepts it. Stop and forget permission deletes it and turns automatic emails off.',
     tags: ['permission', 'allow again', 'gmail', 'test permission'],
+  },
+  {
+    id: 'who-emails-come-from', section: 'email', q: 'Whose email address do the emails come from?',
+    a: 'Every real email (invitations, the picks email, results, the Season email, edited picks, reminders and the confirmations) comes from the one Gmail account that clicked Allow automatic sending, whoever presses the button. Anyone else who is an admin does not need their own Google sign-in to send.\n\nPreview buttons are the exception: they go from your own Google sign-in, to your own address, so you can see what the emails look like. Until someone allows automatic sending, emails you send by hand come from your own Gmail.',
+    tags: ['sender', 'from', 'joe', 'gmail', 'automatic'],
   },
   {
     id: 'sign-in-to-send', section: 'email', q: 'Why do I see Sign in with Google to send?',
@@ -188,13 +193,13 @@ export const FAQ = [
 
   {
     id: 'season-email', section: 'finish', q: 'How do I email the season standings?',
-    a: 'Open the Season tab and click Send Season Results. Every player in the totals gets their own line (entries, fees, won, net) and the full table, from your Gmail. Preview this email sends one sample to you first.\n\nNothing is recorded, so it can be sent again; the confirm tells you how many players and tournaments it covers. A minus means the player owes.',
+    a: 'Open the Season tab and click Send Season Results. Every player in the totals gets their own line (entries, fees, won, net) and the full table, from the Gmail account that allowed automatic sending. Preview this email sends one sample to you first.\n\nNothing is recorded, so it can be sent again; the confirm tells you how many players and tournaments it covers. A minus means the player owes.',
     tags: ['season', 'standings', 'email', 'totals', 'send'],
   },
 
   {
     id: 'pick-confirmation', section: 'email', q: 'Do entrants get an email when they save their picks?',
-    a: 'Yes. Each time an entrant saves their picks on their own page, they get an email with their six picks, the entry fee and when picks lock, from your Gmail. A change sends a new one.\n\nIt only goes out while automatic sending is allowed (the Automatic emails card, Allow automatic sending). Without it, the entrant still sees their picks saved on screen. Preview the confirmation shows you the email first. Picks you enter or change for someone send their own email instead.',
+    a: 'Yes. Each time an entrant saves their picks on their own page, they get an email with their six picks, the entry fee and when picks lock, from the Gmail account that allowed automatic sending. A change sends a new one.\n\nIt only goes out while automatic sending is allowed (the Automatic emails card, Allow automatic sending). Without it, the entrant still sees their picks saved on screen. Preview the confirmation shows you the email first. Picks you enter or change for someone send their own email instead.',
     tags: ['confirmation', 'email', 'picks', 'save', 'entrant', 'automatic'],
   },
 
