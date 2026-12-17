@@ -137,6 +137,18 @@ export function readFeed(event, through) {
 }
 
 /* ---- Leaderboard ---- */
+// "Scottie Scheffler" reads "Scheffler, Scottie" in lists. A suffix stays with the surname; a lowercase particle too.
+export function lastFirst(full) {
+  const all = String(full).trim().split(/\s+/);
+  let end = all.length;
+  while (end > 2 && SUFFIX.test(all[end - 1])) end--;
+  const words = all.slice(0, end);
+  if (words.length < 2) return String(full);
+  let at = words.length - 1;
+  while (at > 1 && PARTICLE.test(words[at - 1])) at--;
+  return `${[...words.slice(at), ...all.slice(end)].join(' ')}, ${words.slice(0, at).join(' ')}`;
+}
+
 // "Scottie Scheffler" reads "Scheffler, S." Suffixes drop; a lowercase particle stays with the surname.
 const SUFFIX = /^(jr|sr|ii|iii|iv|v)\.?$/i;
 const PARTICLE = /^(van|von|de|di|da|du|del|der|den|la|le|st\.?)$/;
