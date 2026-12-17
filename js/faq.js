@@ -132,9 +132,9 @@ export const FAQ = [
     tags: ['pay', 'round', 'hidden', 'money'],
   },
   {
-    id: 'red-names', section: 'board', q: 'What does red mean on the leaderboard?',
-    a: 'A golfer in red missed the cut or dropped out. Their points use the missed cut rule.',
-    tags: ['red', 'cut', 'colour', 'color'],
+    id: 'red-names', section: 'board', q: 'What do the colours and names mean on the leaderboard?',
+    a: 'A golfer in red missed the cut or dropped out. Their points use the missed cut rule.\n\nA golfer in blue won the tournament. Blue only shows once the event is finished, so nobody is blue while play is on. Boards saved before this was added have no blue.\n\nGolfers show as Lastname, first initial (Scheffler, S.). Hold the name to see the full one.',
+    tags: ['red', 'blue', 'winner', 'cut', 'colour', 'color', 'name', 'initial'],
   },
   {
     id: 'best-picks', section: 'board', q: 'What is the Best picks row?',
