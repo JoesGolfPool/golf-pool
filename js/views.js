@@ -1,5 +1,6 @@
 // HTML for the screens. Pure text in, text out. Everything a person typed goes through esc().
 import { paidPlaces } from './rules.js';
+import { shortName } from './logic.js';
 
 export const esc = s => String(s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -9,6 +10,7 @@ export const money = cents => '$' + (cents % 100 ? (cents / 100).toFixed(2) : ce
 export const pickIdFrom = (hash, key) => new URLSearchParams(hash.replace(/^#/, '')).get(key) ?? '';
 
 const GROUPS = [1, 2, 3, 4, 5, 6];
+const label = l => l.short ?? shortName(l.name);
 const signed = n => n > 0 ? `+${n}` : String(n);
 
 // The confirm before the season email goes out. sentAt: when this page already sent one.
@@ -143,9 +145,9 @@ function boardRow(key, cls, pos, who, total, lines, open, pay, saved) {
       <span class="pos">${pos}</span><span class="who">${esc(who)}</span><span class="pay">${pay ? money(pay) : ''}</span><span class="total">${total}</span><span class="chev" aria-hidden="true"></span>
     </button>
     <ul class="picks${open ? '' : ' hidden'}" id="lb-${key}"><li class="cols"><span>Group</span><span>Player</span><span>Pts</span></li>${lines.map((l, g) =>
-      `<li><span class="gl">Group ${g + 1}</span><span>${esc(l.name)}${
+      `<li><span class="gl">Group ${g + 1}</span><span${l.won ? ' class="won"' : ''} title="${esc(l.name)}">${esc(label(l))}${
         l.mc ? ` <em>missed cut, place ${l.place}</em>` : ''}${l.missing ? ' <em>not in the scores</em>' : ''
-      }</span><span class="pt${l.pts < 0 ? ' neg' : ''}">${signed(l.pts)}</span></li>`).join('')}${
+      }</span><span class="pt${l.pts < 0 ? ' neg' : ''}${l.won ? ' won' : ''}">${signed(l.pts)}</span></li>`).join('')}${
       saved ? `<li class="when">${savedLine(saved)}</li>` : ''}
     </ul></div>`;
 }
@@ -220,8 +222,8 @@ export function boardTable({ rows, best }, showPay = true) {
   // carries the same-width slot as the position numbers so it starts where the names start.
   const head = [['<span class="place">#</span>Entrant', ''], ['Total', 'num'], ...(showPay ? [['Pay', 'num']] : []), ...GROUPS.flatMap(g => [[`Group ${g}`, ''], ['Pts', 'num']])];
   const cells = lines => lines.map(l => {
-    const mc = l.mc ? ' mc' : '';
-    return `<td class="grp${mc}" title="${esc(l.name)}">${esc(l.name)}</td><td class="num pts${l.pts < 0 ? ' neg' : ''}${mc}">${signed(l.pts)}</td>`;
+    const mc = l.mc ? ' mc' : l.won ? ' won' : '';
+    return `<td class="grp${mc}" title="${esc(l.name)}">${esc(label(l))}</td><td class="num pts${l.pts < 0 ? ' neg' : ''}${mc}">${signed(l.pts)}</td>`;
   }).join('');
   // Before there are scores the Pay cell is blank; after, a dash means no payout.
   const payCell = pay => pay === undefined ? '<td class="num pay"></td>'

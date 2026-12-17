@@ -4,7 +4,7 @@
   --green:#10B981; --green-dk:#0E9F6E; --fair:#34D399;
   --accent:#38BDF8; --accent-soft:rgba(56,189,248,0.12); --accent-text:#7DD3FC;
   --ink:#EEF2FF; --mute:#A3ADC2; --line:rgba(255,255,255,0.08); --line-strong:rgba(255,255,255,0.14);
-  --flag:#FF6B6B; --flag-soft:rgba(255,107,107,0.12);
+  --win:#4DA3FF; --flag:#FF6B6B; --flag-soft:rgba(255,107,107,0.12);
   --ok:#34D399; --ok-soft:rgba(16,185,129,0.14);
   --on-primary:#0B0F1C;
   --display:"Inter", system-ui, sans-serif; --ui:"Inter", system-ui, sans-serif;
@@ -76,6 +76,7 @@ td.big{font:600 18px var(--display)}
 .lead td{background:var(--accent-soft)}
 .pay{color:var(--ok);font-weight:600}
 .mc{color:var(--flag);font-weight:600}
+.won{color:var(--win);font-weight:600}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:20px;background:var(--card)}
 .steps div{padding:14px 16px;border-right:1px solid var(--line);font-size:13px;color:var(--mute)}
 .steps div:last-child{border-right:0}
@@ -309,6 +310,7 @@ input[readonly]#nm,input[readonly]#em{color:var(--mute)}
 .board tr.best td{background:rgba(56,189,248,0.14);font-weight:600;border-bottom:2px solid var(--accent)}
 .board tr.best td.ent{background:#1B3C5C;color:var(--ink)}
 .board td.neg,.board td.mc{color:var(--flag)}
+.board td.won{color:var(--win)}
 
 .when{display:block;font-size:12px;font-weight:400;color:var(--mute)}
 .lb .picks li.when{display:block;padding:7px 10px;color:var(--mute);font-size:12px}

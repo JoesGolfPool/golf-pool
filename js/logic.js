@@ -133,10 +133,21 @@ export function readFeed(event, through) {
     }
     players.set(normalizeName(c.athlete.displayName), result);
   }
-  return { players, fieldSize: competitors.length, missedCutCount: competitors.length - playing.length };
+  return { players, fieldSize: competitors.length, missedCutCount: competitors.length - playing.length, ...(state === 'post' ? { done: true } : {}) };
 }
 
 /* ---- Leaderboard ---- */
+// "Scottie Scheffler" reads "Scheffler, S." Suffixes drop; a lowercase particle stays with the surname.
+const SUFFIX = /^(jr|sr|ii|iii|iv|v)\.?$/i;
+const PARTICLE = /^(van|von|de|di|da|du|del|der|den|la|le|st\.?)$/;
+export function shortName(full) {
+  const words = String(full).trim().split(/\s+/).filter(w => !SUFFIX.test(w));
+  if (words.length < 2) return String(full);
+  let at = words.length - 1;
+  while (at > 1 && PARTICLE.test(words[at - 1])) at--;
+  return `${words.slice(at).join(' ')}, ${words[0][0].toUpperCase()}.`;
+}
+
 export function buildBoard(pool, feed) {
   const golfers = new Map(pool.golfers.map(g => [g.id, g]));
   const line = id => {
@@ -147,7 +158,8 @@ export function buildBoard(pool, feed) {
       ? scoreGolfer({ ...result, rank, fieldSize: feed.fieldSize, missedCutCount: feed.missedCutCount })
       : 0;
     const place = result?.cut ? { place: missedCutPlace(feed.fieldSize, feed.missedCutCount) } : {};
-    return { name, pts, mc: !!result?.cut, missing: started && !result, ...place };
+    const won = feed.done && result && !result.cut && result.place === 1 ? { won: true } : {};
+    return { name, pts, mc: !!result?.cut, missing: started && !result, ...place, ...won };
   };
   const sum = lines => Math.round(lines.reduce((a, l) => a + l.pts, 0) * 100) / 100;
 
@@ -171,9 +183,12 @@ export function buildBoard(pool, feed) {
     const leaders = column.filter(l => l.pts === top);
     const more = leaders.length > 3 ? ` and ${leaders.length - 3} more` : '';
     const mc = leaders.every(l => l.mc);
+    const won = leaders.every(l => l.won) ? { won: true } : {};
+    // One golfer is shortened by the page; a tie is joined here, so it carries its own short form.
+    const short = leaders.length > 1 ? { short: leaders.slice(0, 3).map(l => shortName(l.name)).join(' / ') + more } : {};
     return {
       name: leaders.slice(0, 3).map(l => l.name).join(' / ') + more,
-      pts: top, mc, missing: false, ...(mc ? { place: leaders[0].place } : {}),
+      pts: top, mc, missing: false, ...(mc ? { place: leaders[0].place } : {}), ...won, ...short,
     };
   });
   return { rows, best: { lines: bestLines, total: sum(bestLines) } };
